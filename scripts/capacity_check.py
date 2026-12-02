@@ -8,7 +8,8 @@ circuit of the simulations and the one-layer circuit of the second emulator expe
 four-class tasks (the three-layer circuit of the simulations and the one-layer circuit of the first
 emulator experiment).
 
-    python scripts/capacity_check.py            # writes results/capacity.json
+    python scripts/capacity_check.py                    # writes results/capacity.json
+    python scripts/capacity_check.py demonstration      # writes results/capacity-demonstration.json
 """
 from __future__ import annotations
 
@@ -48,9 +49,12 @@ def capacity(name: str, seed: int = 0, n_train: int = 200, steps: int = 150, lr:
 
 
 if __name__ == "__main__":
-    out = [capacity(name, seed) for name in ("shots_and_noise", "shots_and_noise_4c", "emulator_iid", "emulator2_iid") for seed in (0, 1, 2)]
+    names = sys.argv[1:]                       # scenarios given on the command line are stored in a file of their own
+    scenarios = names or ("shots_and_noise", "shots_and_noise_4c", "emulator_iid", "emulator2_iid")
+    out = [capacity(name, seed) for name in scenarios for seed in (0, 1, 2)]
     for r in out:
         print(f"{r['scenario']:20s} seed {r['seed']}  d={r['n_params']}  train {r['train_accuracy']:.3f}  test {r['test_accuracy']:.3f}")
     os.makedirs(os.path.join(ROOT, "results"), exist_ok=True)
-    with open(os.path.join(ROOT, "results", "capacity.json"), "w") as f:
+    target = "capacity-" + "-".join(names) + ".json" if names else "capacity.json"
+    with open(os.path.join(ROOT, "results", target), "w") as f:
         json.dump(out, f, indent=1)
