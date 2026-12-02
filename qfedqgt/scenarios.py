@@ -232,7 +232,8 @@ def simulation_scenarios() -> tuple:
 # step-size grids of scripts/run_campaign.py (stage "tune")
 GRID_EUCLID = (0.15, 0.3, 0.6, 1.0, 2.0, 4.0)        # plain-gradient methods
 GRID_NATURAL = (0.025, 0.05, 0.1, 0.2, 0.3, 0.5)    # natural-gradient methods
-NATURAL = ("QFedQGT", "QFedQGT-data", "QFedQGT-purity", "QFedQGT-r1", "QFedQGT-invvar", "QNG+data", "Bures+data")
+NATURAL = ("QFedQGT", "QFedQGT-data", "QFedQGT-purity", "QFedQGT-exact-u", "QFedQGT-data-exact-u", "QFedQGT-r1",
+           "QFedQGT-invvar", "QNG+data", "Bures+data")
 TUNING_SEEDS = tuple(range(100, 108))          # disjoint from the reported seeds
 REPORT_SEEDS = tuple(range(16))
 

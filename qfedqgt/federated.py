@@ -166,8 +166,9 @@ class Method:
     ``"fisher"`` (parameter-wise empirical Fisher average), ``"invvar"`` (inverse
     variance) or ``"re"`` (bias-variance optimal weights with the estimated
     between-client variance).
-    ``features``: the loss derivative is evaluated at the ``"measured"`` features or at
-    the ``"calibrated"`` features (measured features divided by their attenuation).
+    ``features``: the loss derivative is evaluated at the ``"measured"`` features, at
+    the ``"calibrated"`` features (measured features divided by their attenuation), or at
+    the ``"exact"`` features of the noiseless circuit (a check of the theory only).
     ``attenuation``: source of the attenuation of the features, see below.
     """
     name: str
@@ -189,6 +190,10 @@ METHODS = {
     # variants of QFedQGT: data shares in place of the precisions, and the attenuation of the features from the purity
     "QFedQGT-data": dict(precond="qgt", weights="data", features="calibrated", attenuation="polarization"),
     "QFedQGT-purity": dict(precond="qgt", weights="invvar", features="calibrated", attenuation="purity"),
+    # the same update with the exact loss derivative of the noiseless model (unbiased gradient estimate; used by
+    # scripts/convergence_check.py to test the convergence theorem under its assumptions)
+    "QFedQGT-exact-u": dict(precond="qgt", weights="invvar", features="exact", attenuation="polarization"),
+    "QFedQGT-data-exact-u": dict(precond="qgt", weights="data", features="exact", attenuation="polarization"),
     # rules of the first revision of the paper (Bures metric without the calibration; see ``FIRST_REVISION_SCENARIOS``)
     "QFedQGT-r1": dict(precond="bures", weights="re"),
     "QFedAvg-shots": dict(precond="euclid", weights="shots"),
@@ -377,6 +382,12 @@ def _finish_step(model: VQC, client: Client, st: _ClientState, method: Method, c
             P = P * (st.kappa_hat / st.alpha_hat)
     scale = 1.0 / st.alpha_hat if (method.features == "calibrated" and _needs_purity(method)) else 1.0
     gb, loss = model.per_sample_gradients(reqs[0].counts[0], yb, client.shots, feature_scale=scale)   # (B, d), (B,)
+    if method.features == "exact":
+        # loss derivative of the noiseless model at the exact features (a check of the theory, not a rule for a device):
+        # the gradient estimate is then linear in the measured Jacobian and unbiased under global depolarizing noise
+        _, J = model.per_sample_jacobian(reqs[0].counts[0], B, client.shots)
+        loss, u = model.loss_and_dphi(model.features_exact(Xb, st.theta), yb)
+        gb = np.einsum("bdf,bf->bd", J, u)
     if cfg.record_data:
         st.features, st.jacobian = model.per_sample_jacobian(reqs[0].counts[0], B, client.shots)
     g = gb.mean(axis=0)
