@@ -98,7 +98,8 @@ def update_rule(runs: dict) -> dict:
     rules = ("plain", "bures", "both")
     slope = {g: {r: [] for r in rules} for g in groups}
     feat = {m: {g: [] for g in groups} for m in METHODS}
-    factors = {g: dict(alpha=[], alpha_purity=[], kappa=[], chi=[]) for g in groups}
+    factors = {g: dict(purity=[], alpha=[], alpha_purity=[], kappa=[], chi=[]) for g in groups}
+    N = 2 ** sc.n_qubits
     for seed in sorted(runs):
         run = runs[seed]
         model, clients, theta0, ds, _ = build(sc, seed)
@@ -142,6 +143,7 @@ def update_rule(runs: dict) -> dict:
             for i, rname in enumerate(rules):
                 slope[g][rname].append(num[g][i] / den[g][i])
             last = slice(-S.tail(SCENARIO), None)
+            factors[g]["purity"].append(float(geo.purity_of_depolarized(p_hat[last][:, ks], N).mean()))
             factors[g]["alpha"].append(float(alpha[last][:, ks].mean()))
             factors[g]["alpha_purity"].append(float((1 - p_hat[last][:, ks]).mean()))
             factors[g]["kappa"].append(float(kappa[last][:, ks].mean()))
