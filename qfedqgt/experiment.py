@@ -6,7 +6,7 @@ from dataclasses import dataclass, asdict, replace
 import numpy as np
 
 from . import data, sim
-from .federated import Client, LocalBackend, LocalExecutor, Method, METHODS, RunConfig, run_federated
+from .federated import Client, LocalBackend, LocalExecutor, Method, RunConfig, method_spec, run_federated
 from .model import VQC
 
 __all__ = ["Scenario", "build", "make_methods", "simulate"]
@@ -67,9 +67,9 @@ def build(sc: Scenario, seed: int, base_noise: sim.NoiseModel | None = None, dev
     return model, clients, theta0, ds, eval_device
 
 
-def make_methods(lrs: dict, eps: float = 0.05) -> list:
-    """``{name: learning rate}`` -> list of :class:`Method`."""
-    return [Method(name=name, lr=lr, eps=eps, **METHODS[name.split("@")[0]]) for name, lr in lrs.items()]
+def make_methods(lrs: dict, eps: float = 0.05, scenario: str | None = None) -> list:
+    """``{name: learning rate}`` -> list of :class:`Method`, with the rules as used in the results of ``scenario``."""
+    return [Method(name=name, lr=lr, eps=eps, **method_spec(name, scenario)) for name, lr in lrs.items()]
 
 
 def simulate(sc: Scenario, lrs: dict, cfg: RunConfig, seed: int, eps: float = 0.05,
@@ -77,5 +77,5 @@ def simulate(sc: Scenario, lrs: dict, cfg: RunConfig, seed: int, eps: float = 0.
     """One federated run of several methods on the local simulator (methods run in lockstep)."""
     model, clients, theta0, ds, eval_backend = build(sc, seed, base_noise)
     cfg = replace(cfg, seed=seed)
-    return run_federated(model, clients, make_methods(lrs, eps), cfg, theta0, ds.X_test, ds.y_test,
+    return run_federated(model, clients, make_methods(lrs, eps, sc.name), cfg, theta0, ds.X_test, ds.y_test,
                          LocalExecutor(), eval_backend if evaluate_on_device else None)

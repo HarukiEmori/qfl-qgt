@@ -241,6 +241,129 @@ def check_efficiency():
                / ((q ** 2 / np.array([1, 2, 4, 5, 10.])).sum() * (np.array([1, 2, 4, 5, 10.]) * np.array([1, .5, .25, .2, .1]) ** 2).sum()) - 1) < 1e-12)
 
 
+# ---------------------------------------------------------------- main results of the revised method
+def check_calibrated_update():
+    """Theorem 1: with the factor chi_k from the mean Uhlmann curvature the natural-gradient step of a client does not
+    depend on its noise.  Every quantity of the client is computed from its own density matrices."""
+    worst = dict(att=0.0, chi=0.0, upd=0.0, bures=0.0)
+    for trial in range(12):
+        n, layers = [(2, 1), (3, 1), (3, 2), (4, 1)][trial % 4]
+        t, A, x, th = random_instance(n, layers)
+        N, d = t.dim, t.n_params
+        obs = sim.z_observables(t.n, pairs=False)
+        u = RNG.normal(size=obs.shape[1])
+        eps = 0.05
+        p = [0.15, 0.5, 0.85][trial % 3]
+        noise = sim.NoiseModel(global_p=p)
+        S = sim.shifted_angles(t, A)[0].reshape(-1, A.shape[1])
+        # Jacobians of the features: noiseless circuit and device of the client
+        phi0 = ((np.abs(sim.statevector(t, S)) ** 2) @ obs).reshape(d, 2, -1)
+        J = 0.5 * (phi0[:, 0] - phi0[:, 1])                        # (d, C)
+        phik = (sim.probabilities(sim.density(t, S, noise)) @ obs).reshape(d, 2, -1)
+        Jk = 0.5 * (phik[:, 0] - phik[:, 1])
+        # both parts of the tensor: noiseless state and state of the client
+        Q0 = sim.pure_qgt(t, A)[0]
+        rho, drho = sim.density_derivatives(t, A, noise)
+        Qk = geo.sld_qgt(rho[0], drho[0])
+        G0, U0 = np.real(Q0), -2 * np.imag(Q0)
+        Gk, Uk = np.real(Qk), -2 * np.imag(Qk)
+        kappa_k = np.sum(Gk * G0) / np.sum(G0 * G0)               # attenuation of the Bures metric
+        chi_k = (np.sum(Uk * U0) / np.sum(U0 * U0)) / kappa_k     # attenuation of the curvature relative to the metric
+        alpha_k = kappa_k / chi_k
+        worst["att"] = max(worst["att"], np.abs(Gk - kappa_k * G0).max(), np.abs(Uk - kappa_k * chi_k * U0).max(),
+                           abs(kappa_k - geo.kappa(p, N)), abs(chi_k - geo.chi(p, N)), abs(alpha_k - (1 - p)),
+                           np.abs(Jk - alpha_k * J).max())
+        worst["chi"] = max(worst["chi"], abs(geo.incompatibility_ratio(Qk) - chi_k * geo.incompatibility_ratio(Q0)),
+                           abs(chi_k - np.sqrt((np.sum(Uk ** 2) / np.sum(Gk ** 2)) / (np.sum(U0 ** 2) / np.sum(G0 ** 2)))))
+        ref = np.linalg.solve(G0 + eps * np.eye(d), J @ u)                       # noiseless natural-gradient step
+        upd = chi_k * np.linalg.solve(Gk + kappa_k * eps * np.eye(d), Jk @ u)   # calibrated step of the client
+        bur = np.linalg.solve(Gk + kappa_k * eps * np.eye(d), Jk @ u)           # Bures metric alone
+        worst["upd"] = max(worst["upd"], np.abs(upd - ref).max())
+        worst["bures"] = max(worst["bures"], np.abs(bur - (1 + 2 * p / (N * (1 - p))) * ref).max())
+    report("Theorem (noise-invariant update): G_k = kappa G, U_k = kappa chi U, J_k = (kappa / chi) J, closed forms",
+           worst["att"] < 1e-7, f"max dev {worst['att']:.1e}")
+    report("Theorem (noise-invariant update): chi_k = R_k / R = sqrt(r_k / r)", worst["chi"] < 1e-7, f"max dev {worst['chi']:.1e}")
+    report("Theorem (noise-invariant update): chi_k (G_k + kappa_k eps)^-1 J_k^T u = (G + eps)^-1 J^T u",
+           worst["upd"] < 1e-8, f"max dev {worst['upd']:.1e}")
+    report("Theorem (noise-invariant update): the step of the Bures metric alone is larger by 1 + 2p / [N (1 - p)]",
+           worst["bures"] < 1e-8, f"max dev {worst['bures']:.1e}")
+
+
+def check_optimal_aggregation():
+    """Theorem 2: signal-to-noise ratio of a linear aggregate, optimal weights, efficiency of the data-share average."""
+    ok_bound, ok_opt, ok_eff, ok_var = True, True, True, True
+    for _ in range(300):
+        K = int(RNG.integers(2, 12))
+        a = RNG.uniform(0.05, 1.0, size=K); v = RNG.uniform(0.02, 5.0, size=K); q = RNG.dirichlet(np.ones(K))
+        snr = lambda c: (c * a).sum() ** 2 / (c ** 2 * v).sum()
+        best = (a ** 2 / v).sum()
+        c = RNG.normal(size=K)
+        ok_bound &= snr(c) <= best * (1 + 1e-12)
+        w = (a ** 2 / v) / (a ** 2 / v).sum()                     # weights of the calibrated updates y_k / a_k
+        ok_opt &= abs(snr(w / a) - best) < 1e-10 * best
+        e = (q * a).sum() ** 2 / ((q ** 2 * v).sum() * (a ** 2 / v).sum())
+        ok_eff &= abs(snr(q) - e * best) < 1e-10 * best and e <= 1 + 1e-12
+        s2 = v / a ** 2                                            # variances of the calibrated updates
+        w2 = RNG.dirichlet(np.ones(K))
+        ok_var &= (w2 ** 2 * s2).sum() >= 1 / (1 / s2).sum() - 1e-12 and abs((w ** 2 * s2).sum() - 1 / (1 / s2).sum()) < 1e-12
+    report("Theorem (optimal aggregation): (sum c a)^2 / sum c^2 v <= sum a^2 / v for all coefficients", ok_bound)
+    report("Theorem (optimal aggregation): calibrated updates with weights a^2 / v attain the bound", ok_opt)
+    report("Theorem (optimal aggregation): variance sum w^2 sigma^2 >= 1 / sum sigma^-2 with equality at w ~ sigma^-2", ok_var)
+    report("Theorem (optimal aggregation): efficiency of the data-share average of uncalibrated updates", ok_eff)
+    a = np.array([1, .5, .25, .2, .1]); v = 2 * a; q = np.full(5, 0.2)
+    report("Theorem (optimal aggregation): efficiency one if and only if q_k v_k / a_k is constant",
+           abs((q * a).sum() ** 2 / ((q ** 2 * v).sum() * (a ** 2 / v).sum()) - 1) < 1e-12)
+    # Monte Carlo: mean-squared error of the weighted sum of calibrated estimates of a common vector
+    K, d, n = 6, 5, 200000
+    a = RNG.uniform(0.2, 1.0, size=K); v = RNG.uniform(0.1, 2.0, size=K); delta = RNG.normal(size=d)
+    y = a[None, :, None] * delta[None, None, :] + RNG.normal(size=(n, K, d)) * np.sqrt(v / d)[None, :, None]
+    cal = y / a[None, :, None]
+    w = (a ** 2 / v) / (a ** 2 / v).sum()
+    mse_opt = (((w[None, :, None] * cal).sum(1) - delta) ** 2).sum(1).mean()
+    mse_avg = ((cal.mean(1) - delta) ** 2).sum(1).mean()
+    pred_opt, pred_avg = 1 / (a ** 2 / v).sum(), (v / a ** 2).sum() / K ** 2
+    report("Theorem (optimal aggregation): Monte Carlo of the mean-squared errors",
+           abs(mse_opt / pred_opt - 1) < 0.02 and abs(mse_avg / pred_avg - 1) < 0.02,
+           f"optimal {mse_opt:.4f} (predicted {pred_opt:.4f}), equal weights {mse_avg:.4f} (predicted {pred_avg:.4f})")
+
+
+def check_convergence_bound():
+    """Theorem 3: (1/T) sum_t E|grad f|^2 <= 2 (f(theta_0) - f_*) / (eta m T) + (L eta / m) mean_t E[S_t], eta <= 1 / (L M).
+
+    Toy problem: a smooth nonconvex function, client preconditioners with m <= P <= M, unbiased client estimates
+    with variances sigma_k^2 and weights that are fixed in advance."""
+    d, K, T, runs = 6, 5, 60, 4000
+    B0 = RNG.normal(size=(d, d)); H = B0 @ B0.T / d + 0.2 * np.eye(d)
+    f = lambda th: 0.5 * np.einsum("...i,ij,...j->...", th, H, th) + np.cos(th).sum(-1)          # f_* >= -d
+    grad = lambda th: th @ H - np.sin(th)
+    L = np.linalg.eigvalsh(H).max() + 1.0
+    Ps = []
+    for _ in range(K):
+        Cm = RNG.normal(size=(d, d)); Ps.append(np.linalg.inv(Cm @ Cm.T / d + 0.3 * np.eye(d)))
+    m = min(np.linalg.eigvalsh(P).min() for P in Ps); Mx = max(np.linalg.eigvalsh(P).max() for P in Ps)
+    sig2 = RNG.uniform(0.05, 2.0, size=K)                       # total variance of the direction of client k
+    eta = 1.0 / (L * Mx)
+    th0 = RNG.normal(size=d) * 2
+    f_star = min(minimize(f, RNG.normal(size=d) * 3, jac=grad, method="BFGS").fun for _ in range(40))
+    ok, detail = True, []
+    for label, w in (("optimal", (1 / sig2) / (1 / sig2).sum()), ("equal", np.full(K, 1 / K))):
+        S = (w ** 2 * sig2).sum()
+        th = np.tile(th0, (runs, 1)); acc = 0.0
+        for _ in range(T):
+            g = grad(th)
+            acc += (g ** 2).sum(1).mean()
+            step = np.zeros_like(th)
+            for k in range(K):
+                noise = RNG.normal(size=(runs, d)) * np.sqrt(sig2[k] / d)
+                step += w[k] * (g @ Ps[k].T + noise)
+            th = th - eta * step
+        lhs = acc / T
+        rhs = 2 * (f(th0) - f_star) / (eta * m * T) + L * eta * S / m
+        ok &= lhs <= rhs
+        detail.append(f"{label}: {lhs:.3f} <= {rhs:.3f}")
+    report("Theorem (convergence): averaged squared gradient norm against the bound (Monte Carlo)", ok, "; ".join(detail))
+
+
 if __name__ == "__main__":
     check_qgt_identities()
     check_pure_limit_and_depolarizing()
@@ -250,5 +373,8 @@ if __name__ == "__main__":
     check_ceiling()
     check_aggregation()
     check_efficiency()
+    check_calibrated_update()
+    check_optimal_aggregation()
+    check_convergence_bound()
     print(f"\n{sum(RESULTS)}/{len(RESULTS)} checks passed")
     sys.exit(0 if all(RESULTS) else 1)

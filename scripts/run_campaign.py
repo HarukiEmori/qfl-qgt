@@ -30,6 +30,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", 
     os.environ.setdefault(_v, "1")
 
 import argparse                                                   # noqa: E402
+from dataclasses import replace                                   # noqa: E402
 import glob                                                       # noqa: E402
 import json                                                       # noqa: E402
 import sys                                                        # noqa: E402
@@ -47,15 +48,21 @@ from qfedqgt import scenarios as S                                # noqa: E402
 MAIN_METHODS = ("QFedAvg", "QFedFisher", "QFedQGT")
 ABLATIONS = ("QFedAvg-shots", "QNG+data", "Bures+data", "Euclid+re", "QFedQGT-invvar")
 WITH_ABLATIONS = ("shots_and_noise", "noise_only_x500", "emulator2_iid")
+# variants of QFedQGT of the second revision, run in the local model for the scenario of the demonstration
+VARIANTS = ("QFedQGT-data", "QFedQGT-purity", "QFedQGT-r1")
+WITH_VARIANTS = ("demonstration",)
 
 
 def methods_of(scenario: str) -> tuple:
+    if scenario in WITH_VARIANTS:
+        return MAIN_METHODS + VARIANTS
     return MAIN_METHODS + ABLATIONS if scenario in WITH_ABLATIONS else MAIN_METHODS
 
 
 def _run(scenario: str, seed: int, label: str, lr: float, path: str) -> tuple:
     t0 = time.time()
-    out = simulate(S.SCENARIOS[scenario], {label: lr}, S.run_config(scenario), seed)
+    # the measured data of the clients are recorded only in the runs of scripts/run_emulator.py
+    out = simulate(S.SCENARIOS[scenario], {label: lr}, replace(S.run_config(scenario), record_data=False), seed)
     h = out[label]
     np.savez_compressed(path, **{f"{label}/{k}": v for k, v in h.items() if isinstance(v, np.ndarray)})
     return scenario, seed, label, float(np.mean(h["acc_exact"][-S.tail(scenario):])), time.time() - t0

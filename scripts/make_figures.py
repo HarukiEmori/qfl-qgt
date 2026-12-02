@@ -262,6 +262,52 @@ def emulator(directories=None, out=None, methods=("QFedAvg", "QFedFisher", "QFed
     print(f"wrote figures/{out} and figures/{os.path.splitext(out)[0]}.png")
 
 
+def demonstration(name: str = "demonstration-reimei-E", out: str | None = None) -> None:
+    """Demonstration of the second revision: accuracy against the round and the size of the client updates.
+
+    Reads ``results/<name>-summary.json`` (scripts/demonstration_summary.py)."""
+    path = os.path.join(ROOT, "results", f"{name}-summary.json")
+    if not os.path.exists(path):
+        print("no summary", path)
+        return
+    with open(path) as f:
+        res = json.load(f)
+    acc, ur = res["accuracy"], res["update_rule"]
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.7), gridspec_kw=dict(width_ratios=[1.25, 1.0]))
+    ax = axes[0]
+    for m in ("QFedAvg", "QFedFisher", "QFedQGT"):
+        mean, se = np.array(acc["curves"][m]["mean"]), np.array(acc["curves"][m]["se"])
+        r = np.arange(len(mean))
+        st = STYLE[m]
+        ax.plot(r, mean, color=st["color"], ls=st["ls"], marker=st["marker"], ms=3, lw=1.2, label=st["label"])
+        ax.fill_between(r, mean - se, mean + se, color=st["color"], alpha=0.15, lw=0)
+    ax.set_xlabel("Round"); ax.set_ylabel("Test accuracy")
+    ax.set_xlim(0, len(mean) - 1)
+    ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
+    ax.legend(loc="lower right", frameon=False)
+    ax.text(0.02, 0.95, "(a)", transform=ax.transAxes, va="top")
+    ax = axes[1]
+    rules = (("plain", "Plain\ngradient"), ("bures", "Bures metric\nalone"), ("both", "Both parts\n(QFedQGT)"))
+    width = 0.36
+    for j, (g, color, label) in enumerate((("reference", "#7f7f7f", "Reference clients"), ("noisy", "#d62728", "Noisy clients"))):
+        if g not in ur["slope"] or not ur["slope"][g]:
+            continue
+        vals = [ur["slope"][g][k]["mean"] for k, _ in rules]
+        errs = [ur["slope"][g][k]["se"] for k, _ in rules]
+        ax.bar(np.arange(3) + (j - 0.5) * width, vals, width, yerr=errs, color=color, alpha=0.85, capsize=2, label=label,
+               error_kw=dict(lw=0.8))
+    ax.axhline(1.0, color="k", lw=0.8, ls=":")
+    ax.set_xticks(np.arange(3)); ax.set_xticklabels([lab for _, lab in rules])
+    ax.set_ylabel("Update relative to noiseless")
+    ax.legend(loc="upper left", frameon=False)
+    ax.text(0.98, 0.95, "(b)", transform=ax.transAxes, va="top", ha="right")
+    fig.tight_layout()
+    out = out or ("demonstration.pdf" if name.endswith("reimei-E") else f"{name}.pdf")
+    fig.savefig(os.path.join(FIG, out), metadata=PDF_METADATA)
+    plt.close(fig)
+    print("written", os.path.join("figures", out))
+
+
 def table(dirs, tail=TAIL, methods=("QFedAvg", "QFedFisher", "QFedQGT")) -> None:
     """Final accuracy on the reference device, exact accuracy and exact loss (mean and standard error)."""
     for d in dirs:
@@ -293,6 +339,9 @@ if __name__ == "__main__":
         emulator(sys.argv[2:] or None)
     elif cmd == "emulator2":
         emulator(sys.argv[2:] or None, experiment="two_class")
+    elif cmd == "demonstration":
+        for name in (sys.argv[2:] or ["demonstration-reimei-E"]):
+            demonstration(name)
     elif cmd == "table":
         table(sys.argv[2:])
     elif cmd == "all":

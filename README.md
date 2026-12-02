@@ -6,12 +6,58 @@ Code and data for the paper
 > Haruki Emori, Masaki Uchihara, Yuuki Tokunaga
 > arXiv:2608.28379
 
-The repository implements QFedQGT, a quantum federated learning scheme in which every client
-preconditions its gradient with the Bures metric of the mixed states that its own noisy device
-prepares, and the server weights the client updates by their precision.  It contains the simulators,
-the federated protocol, the interface to the Quantinuum emulator `reimei-E`, the records of the runs on
-that emulator, the numerical checks of the statements of the paper, and the scripts that produce its
-figures and tables.
+The repository implements QFedQGT, a quantum federated learning method for clients whose quantum devices
+differ in their noise.  Every client takes a natural-gradient step with the Bures metric of the mixed states
+that its own device prepares and multiplies it by a factor that the mean Uhlmann curvature fixes, so that the
+step does not depend on the noise of the device.  The server weights the client updates by their precision.
+The repository contains the simulators, the federated protocol, the interface to the Quantinuum emulator
+`reimei-E`, the records of the runs on that emulator, the numerical checks of the statements of the paper, and
+the scripts that produce its figures and tables.
+
+## Second revision (December 2026): method and demonstration
+
+The paper was revised twice.  The second revision changes the method and reports one demonstration on the
+emulator.  The simulations and the two emulator experiments of the first revision are kept below with their
+results and remain reproducible.
+
+**Method (`QFedQGT` in `qfedqgt/federated.py`).**
+
+1. *Device.*  A client runs echo circuits `U†U`.  The frequency of the all-zero outcome estimates the purity
+   and gives the attenuation `kappa_k` of its Bures metric, `G_k = kappa_k G`.  The polarization `<Z>` of the
+   measured qubits after the echo gives the attenuation of its features, `alpha_k = sqrt(<Z>)`.  The attenuation
+   of the incompatibility ratio (mean Uhlmann curvature relative to the metric) is `chi_k = kappa_k / alpha_k`.
+   Under global depolarizing noise of strength `p`: `kappa = (1-p)^2 / (1-p+2p/N)`, `chi = (1-p) / (1-p+2p/N)`,
+   `alpha = 1-p`.
+2. *Local update.*  `Delta_k = -eta chi_k (G_k + kappa_k eps)^-1 g_k`, with the parameter-shift gradient
+   `g_k` whose loss derivative is evaluated at the calibrated features (measured features divided by `alpha_k`).
+   Under global depolarizing noise the mean of this update is the natural-gradient step of the noiseless circuit
+   for every noise strength (Theorem 1; `scripts/verify_theory.py`, `tests/test_calibration.py`).
+3. *Aggregation.*  The client reports `Delta_k` and the squared standard error of its direction, and the server
+   uses weights proportional to the inverse variances reported in earlier rounds.  These weights give the
+   highest signal-to-noise ratio of a linear aggregate (Theorem 2).
+
+**Names.**  In the scenarios of the first revision (`qfedqgt.federated.FIRST_REVISION_SCENARIOS`) the name
+`QFedQGT` denotes the rule of that revision, the natural gradient with the Bures metric alone and random-effects
+weights, which is also available as `QFedQGT-r1`.  The stored results of the first revision are reproduced
+unchanged.
+
+**Demonstration (`demonstration`, `plans/demonstration.md`).**  Two-class MNIST task, one-layer circuit on four
+qubits, eight clients with IID data and 16 shots per circuit; two clients on the emulator with its own error
+rates and six with 300-fold gate and memory error rates; 10 rounds; 12 seeds.  The design, the step sizes, the
+seeds and the analysis were fixed before the first job.
+
+```bash
+python scripts/run_campaign.py tune --scenarios demonstration      # step sizes on the tuning seeds (local model)
+python scripts/run_campaign.py select --scenarios demonstration
+python scripts/run_emulator.py --backend local --name demonstration-local      # the runs in the local model
+python scripts/demonstration_summary.py --name demonstration-local             # accuracies and the check of the update rule
+python scripts/device_geometry.py --check                                      # client geometry under gate-level noise
+# on the emulator (requires an account with access to reimei-E and `qnx login`)
+PYTHON=python scripts/emulator_campaign_after_precheck.sh demonstration-smoke demonstration-reimei-E \
+    --scenarios demonstration --seeds 900 901 --rounds 1 --no-eval
+python scripts/demonstration_summary.py --name demonstration-reimei-E
+python scripts/make_figures.py demonstration
+```
 
 ## Layout
 
@@ -20,12 +66,12 @@ figures and tables.
 | `qfedqgt/sim.py` | Circuit templates, state-vector and density-matrix simulators, gate-level noise model, parameter-shift circuits |
 | `qfedqgt/geometry.py` | Mixed-state quantum geometric tensor: Bures metric, mean Uhlmann curvature, incompatibility ratio, closed forms for global depolarizing noise |
 | `qfedqgt/model.py` | Variational classifier with Pauli-Z readout and its estimators from measurement counts (gradient, purity) |
-| `qfedqgt/federated.py` | Client update, aggregation rules (QFedAvg, QFedFisher, QFedQGT, ablations), federated loop, lockstep execution of several runs |
+| `qfedqgt/federated.py` | Client update, aggregation rules (QFedAvg, QFedFisher, QFedQGT, variants, rules of the first revision), federated loop, lockstep execution of several runs |
 | `qfedqgt/nexus.py` | Native-gate programs (`PhasedX`, `Rz`, `ZZPhase`), packing of circuits by qubit reuse, execution through Quantinuum Nexus or a local Aer simulator, cache and re-attachment of jobs, check of the number of shots of every downloaded result |
 | `qfedqgt/metric.py` | Two-copy measurement of the Bures metric (destructive SWAP test, parameter-shift overlaps) |
 | `qfedqgt/provenance.py` | Run records: which program, when, and on which device (shown automatically and saved next to the results) |
-| `qfedqgt/scenarios.py` | Scenarios, run configuration, and learning rates of the paper (simulations and emulator experiment) |
-| `scripts/verify_theory.py` | Numerical verification of the propositions (prints PASS/FAIL) |
+| `qfedqgt/scenarios.py` | Scenarios, run configuration, and learning rates: the demonstration of the second revision, and the simulations and emulator experiments of the first revision |
+| `scripts/verify_theory.py` | Numerical verification of the theorems and propositions (prints PASS/FAIL) |
 | `scripts/geometry_evaluation.py` | Direct evaluation of the Bures metric and the mean Uhlmann curvature of the client states |
 | `scripts/run_campaign.py` | Simulation campaign: step-size selection on tuning seeds and the reported runs |
 | `scripts/run_federated.py` | One federated run on a chosen backend (`local`, `aer`, `nexus`) |
@@ -33,7 +79,10 @@ figures and tables.
 | `scripts/emulator_campaign.sh` | Runs a campaign of `run_emulator.py` until it has finished and restarts it after an interruption |
 | `scripts/emulator_status.py` | Progress of a campaign (rounds, jobs, cost), read from its results folder |
 | `scripts/emulator_precheck.py`, `scripts/emulator_campaign_after_precheck.sh` | Tests of a short pre-check run on the emulator (jobs completed, finite results, expected noise strengths), and a script that starts a campaign only after these tests pass |
-| `scripts/emulator_design.py` | Candidate designs of the two-class emulator experiment, compared in the local model before the runs |
+| `scripts/demonstration_summary.py` | Analysis of the demonstration: accuracies, paired differences, and the check of the update rule from the recorded Jacobians |
+| `scripts/device_geometry.py` | Bures metric, mean Uhlmann curvature and feature Jacobian of a client of the demonstration under gate-level noise, against the estimates from its echo circuit |
+| `scripts/nexus_device_info.py` | Stores the description of a Nexus device (gate set, connectivity, error parameters) at the time of a campaign |
+| `scripts/emulator_design.py` | Candidate designs of the two-class emulator experiment of the first revision, compared in the local model before the runs |
 | `scripts/emulator_multiplier_check.py` | Echo frequency of the noisy clients in the pre-check run, the matched multiplier of the local model, and the step sizes and prediction of the two-class experiment at several multipliers |
 | `scripts/emulator_summary.py` | Final accuracies and paired differences of the emulator experiments |
 | `scripts/emulator_model_comparison.py` | Two-class experiment on the emulator against the local model: accuracies, paired differences, and a check of every measured evaluation against its expectation |
@@ -53,7 +102,11 @@ figures and tables.
 | `results/` | Results of the runs reported in the paper |
 | `legacy/` | Prototype notebook of 2026-03 and its requirements (superseded; kept for the record) |
 
-## Method in brief
+## Method of the first revision in brief
+
+The sections from here to the end describe the first revision: its rule (`QFedQGT-r1`), its simulations, and its
+two experiments on the emulator.
+
 
 1. **Device geometry.**  A client runs echo circuits `U†U` and estimates the purity of its states from the
    frequency of the all-zero outcome.  The purity gives a depolarizing strength `p_k` and the attenuation

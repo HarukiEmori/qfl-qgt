@@ -49,7 +49,7 @@ sys.path.insert(0, ROOT)
 from qfedqgt import provenance                                              # noqa: E402
 from qfedqgt import scenarios as S                                          # noqa: E402
 from qfedqgt.experiment import build, make_methods                          # noqa: E402
-from qfedqgt.federated import LocalExecutor, Request, SharedExecutor, run_federated   # noqa: E402
+from qfedqgt.federated import LocalExecutor, Request, SharedExecutor, run_dict, run_federated   # noqa: E402
 
 METHODS = ("QFedAvg", "QFedFisher", "QFedQGT")
 
@@ -210,7 +210,8 @@ def main(argv=None) -> None:
                               + f"  ({time.time() - t0:.0f} s)", flush=True)
 
             try:
-                results[i] = run_federated(s["model"], s["clients"], make_methods(s["lrs"]), s["cfg"], s["theta0"],
+                results[i] = run_federated(s["model"], s["clients"], make_methods(s["lrs"], scenario=s["scenario"]),
+                                           s["cfg"], s["theta0"],
                                            s["ds"].X_test, s["ds"].y_test, shared.view(i), None, on_round=on_round)
             except BaseException as exc:          # reported after all threads have stopped
                 errors[i] = exc
@@ -280,7 +281,7 @@ def main(argv=None) -> None:
             outcomes.append(provenance.write_arrays(path, flat, replay=compare))
             rec.outputs.append(path)
             row["scenario_definition"] = asdict(s["sc"])
-            row["run"] = asdict(s["cfg"])
+            row["run"] = run_dict(s["cfg"])
             summary["runs"].append(row)
             print(f"{s['scenario']:22s} seed {s['seed']}  " + "  ".join(
                 f"{m}: device {row['final'][m]['accuracy_device'] if row['final'][m]['accuracy_device'] is not None else float('nan'):.3f}"

@@ -88,22 +88,32 @@ class VQC:
         S = sim.shifted_angles(t, A).reshape(A.shape[0] * t.n_params * 2, -1)
         return np.concatenate([A, S], axis=0)
 
-    def per_sample_gradients(self, counts: np.ndarray, y: np.ndarray, shots: int):
+    def per_sample_gradients(self, counts: np.ndarray, y: np.ndarray, shots: int, feature_scale: float = 1.0):
         """Parameter-shift gradient of every sample from the counts of :meth:`gradient_angles`.
 
         ``counts`` has shape (B + 2 d B, D).  Returns the gradients (B, d) and the losses (B,).
         The loss and its gradient with respect to the features are evaluated at the features
-        measured with the unshifted circuit.
+        measured with the unshifted circuit, multiplied by ``feature_scale`` (the inverse of the
+        estimated attenuation when the client calibrates its features; one otherwise).  The returned
+        gradient is that of the measured (attenuated) features: it is not multiplied by ``feature_scale``.
         """
         t = self.template
         B, d, D = len(y), t.n_params, t.dim
         c0 = counts[:B]
         cs = counts[B:].reshape(B, d, 2, D)
-        phi0 = c0 @ self.obs / shots
+        phi0 = feature_scale * (c0 @ self.obs / shots)
         loss, u = self.loss_and_dphi(phi0, y)                  # u: (B, C)
         proj = u @ self.obs.T                                   # (B, D) value of u.Z on each outcome
         m1 = np.einsum("bdsz,bz->bds", cs, proj) / shots
         return 0.5 * (m1[:, :, 0] - m1[:, :, 1]), loss
+
+    def per_sample_jacobian(self, counts: np.ndarray, n_samples: int, shots: int):
+        """Measured features (B, C) and their parameter-shift Jacobian (B, d, C) from the counts of :meth:`gradient_angles`."""
+        t = self.template
+        B, d, D = n_samples, t.n_params, t.dim
+        phi0 = counts[:B] @ self.obs / shots
+        phis = counts[B:].reshape(B, d, 2, D) @ self.obs / shots          # (B, d, 2, C)
+        return phi0, 0.5 * (phis[:, :, 0] - phis[:, :, 1])
 
     def estimate_gradient(self, backend, X, y, theta, shots: int) -> GradientEstimate:
         """Minibatch gradient from measured counts and the squared standard error of each component."""

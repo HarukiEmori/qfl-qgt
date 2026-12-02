@@ -1,4 +1,12 @@
 {
+ "demonstration": {
+  "QFedAvg": 2.0,
+  "QFedFisher": 1.0,
+  "QFedQGT": 0.2,
+  "QFedQGT-data": 0.025,
+  "QFedQGT-purity": 0.2,
+  "QFedQGT-r1": 0.2
+ },
  "emulator2_iid": {
   "Bures+data": 0.025,
   "Euclid+re": 0.6,

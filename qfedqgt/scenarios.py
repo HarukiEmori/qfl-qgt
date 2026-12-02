@@ -1,9 +1,10 @@
-"""Scenarios, run configuration, and learning rates of the experiments in the paper.
+"""Scenarios, run configuration, and learning rates of the paper.
 
-The scenarios use the two-class MNIST task (digits 0 and 1) on four qubits with two
-re-uploading layers (16 trainable parameters); one additional scenario uses four classes
-and three layers.  The clients differ only in the noise scale of their device and in their
-shots per circuit; the data are IID and uncorrupted.
+The paper (second revision) reports one scenario, ``demonstration``: the two-class MNIST task (digits 0 and 1)
+with a one-layer circuit on four qubits, executed on the emulator, with clients that differ only in the noise
+of their devices.  The other scenarios belong to the first revision and are kept with their results: simulations
+of the two-class task on four qubits with two layers, a four-class variant, and two experiments on the emulator.
+In all scenarios the data are IID or partitioned by a Dirichlet distribution, and no labels are altered.
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ import json
 import os
 
 from .experiment import Scenario
-from .federated import RunConfig
+from .federated import FIRST_REVISION_SCENARIOS, RunConfig
 
 _BASE = dict(classes=(0, 1), n_qubits=4, layers=2, beta=4.0, angle_scale=0.5, n_per_client=40,
              n_train_per_class=400, n_test_per_class=100)
@@ -143,6 +144,38 @@ CAMPAIGN_EXPERIMENT = {**{name: "four_class" for name in EMULATOR_CAMPAIGNS}, **
                        **{name: "two_class" for name in EMULATOR2_CAMPAIGNS}, **{name: "two_class" for name in EMULATOR2_LOCAL}}
 
 
+# All scenarios above belong to the first revision of the paper.  In their results "QFedQGT" denotes the rule of
+# that revision (qfedqgt.federated.FIRST_REVISION_RULES).
+FIRST_REVISION_SCENARIOS.update(SCENARIOS)
+
+
+# --------------------------------------------------------------------------- demonstration on the emulator (second revision)
+# The clients differ only in the noise of their devices: two reference clients and six clients whose gate and memory
+# error rates are multiplied by 300 on the emulator, all with the same number of shots per circuit.  The task is the
+# two-class task, and the circuit has four qubits and one layer (8 parameters, 17 circuits per image).  The design
+# was chosen in the local gate-level model before any run (plans/demonstration.md).  ``local_scales`` holds the
+# multiplier of the local model that reproduces the echo survival of this circuit on the emulator at the multiplier 300
+# (results/nexus-geometry/reimei-E-emulator_iid.json).
+DEMO_SHOTS, DEMO_BATCH, DEMO_ROUNDS, DEMO_ECHO_SHOTS = 16, 8, 10, 20
+_DEMO = dict(classes=(0, 1), n_qubits=4, layers=1, beta=4.0, angle_scale=0.5, n_per_client=40, n_train_per_class=400,
+             n_test_per_class=100, gate_scales=(1.0,) * 2 + (EMU_SCALE,) * 6,
+             local_scales=(1.0,) * 2 + (EMU_LOCAL_SCALE,) * 6, shots=(DEMO_SHOTS,) * 8)
+SCENARIOS["demonstration"] = Scenario(name="demonstration", **_DEMO)
+DEMO_SCENARIOS = ("demonstration",)
+DEMO_RUN = RunConfig(rounds=DEMO_ROUNDS, batch=DEMO_BATCH, local_steps=1, echo_shots=DEMO_ECHO_SHOTS, eval_shots=100,
+                     eval_every=1, metric_fixed=True, record_data=True)
+DEMO_SEEDS = tuple(range(12))
+DEMO_TUNING_SEEDS = tuple(range(100, 132))
+DEMO_DESIGN_SEEDS = tuple(range(200, 216))
+EMULATOR_EXPERIMENTS["demonstration"] = dict(scenarios=DEMO_SCENARIOS, run=DEMO_RUN, tail=5, eval_inputs=40,
+                                             eval_rotate=True, segments=816, programs_per_job=1)
+DEMO_CAMPAIGNS = {"demonstration-reimei-E": DEMO_SEEDS}        # on the emulator
+DEMO_LOCAL = {"demonstration-local": DEMO_SEEDS}               # the same runs in the local model
+CAMPAIGN_EXPERIMENT.update({**{name: "demonstration" for name in DEMO_CAMPAIGNS},
+                            **{name: "demonstration" for name in DEMO_LOCAL},
+                            "demonstration-smoke": "demonstration"})
+
+
 def _experiment_of(scenario: str) -> dict | None:
     return next((e for e in EMULATOR_EXPERIMENTS.values() if scenario in e["scenarios"]), None)
 
@@ -168,7 +201,7 @@ def campaign_scenarios(name: str) -> tuple:
 
 def campaign_seeds(name: str) -> tuple:
     """Seeds of the campaign folder ``name`` (those of the first campaign for unknown names)."""
-    for table in (EMULATOR_CAMPAIGNS, EMULATOR_LOCAL, EMULATOR2_CAMPAIGNS, EMULATOR2_LOCAL):
+    for table in (EMULATOR_CAMPAIGNS, EMULATOR_LOCAL, EMULATOR2_CAMPAIGNS, EMULATOR2_LOCAL, DEMO_CAMPAIGNS, DEMO_LOCAL):
         if name in table:
             return tuple(table[name])
     return tuple(EMULATOR_SEEDS)
@@ -199,13 +232,15 @@ def simulation_scenarios() -> tuple:
 # step-size grids of scripts/run_campaign.py (stage "tune")
 GRID_EUCLID = (0.15, 0.3, 0.6, 1.0, 2.0, 4.0)        # plain-gradient methods
 GRID_NATURAL = (0.025, 0.05, 0.1, 0.2, 0.3, 0.5)    # natural-gradient methods
-NATURAL = ("QFedQGT", "QFedQGT-invvar", "QNG+data", "Bures+data")
+NATURAL = ("QFedQGT", "QFedQGT-data", "QFedQGT-purity", "QFedQGT-r1", "QFedQGT-invvar", "QNG+data", "Bures+data")
 TUNING_SEEDS = tuple(range(100, 108))          # disjoint from the reported seeds
 REPORT_SEEDS = tuple(range(16))
 
 
 def tuning_seeds(scenario: str) -> tuple:
     """Tuning seeds of ``scenario``."""
+    if scenario in DEMO_SCENARIOS:
+        return DEMO_TUNING_SEEDS
     return EMULATOR2_TUNING_SEEDS if scenario in EMULATOR2_SCENARIOS else TUNING_SEEDS
 
 

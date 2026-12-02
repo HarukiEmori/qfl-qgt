@@ -16,6 +16,7 @@ from . import sim
 from .model import VQC
 
 __all__ = ["Request", "LocalBackend", "LocalExecutor", "SharedExecutor", "Client", "Method", "RunConfig", "METHODS",
+           "method_spec", "run_dict", "FIRST_REVISION_SCENARIOS",
            "run_federated", "random_effects_weights", "between_client_variance", "fisher_aggregate",
            "efficiency_ratio"]
 
@@ -157,31 +158,58 @@ class Method:
     """A federated scheme = local preconditioner + aggregation rule.
 
     ``precond``: ``"euclid"`` (plain gradient), ``"pure"`` (pure-state quantum natural
-    gradient, device independent) or ``"bures"`` (mixed-state natural gradient with the
-    client's own Bures metric).
+    gradient, device independent), ``"bures"`` (natural gradient with the client's own
+    Bures metric) or ``"qgt"`` (natural gradient with the client's own Bures metric,
+    multiplied by the attenuation ``chi`` of the incompatibility ratio; both parts of the
+    mixed-state quantum geometric tensor).
     ``weights``: ``"data"`` (data shares), ``"shots"`` (data share times shots),
     ``"fisher"`` (parameter-wise empirical Fisher average), ``"invvar"`` (inverse
     variance) or ``"re"`` (bias-variance optimal weights with the estimated
     between-client variance).
+    ``features``: the loss derivative is evaluated at the ``"measured"`` features or at
+    the ``"calibrated"`` features (measured features divided by their attenuation).
+    ``attenuation``: source of the attenuation of the features, see below.
     """
     name: str
     precond: str
     weights: str
     lr: float
     eps: float = 0.05
+    features: str = "measured"   # "calibrated": the loss derivative is evaluated at the features divided by the attenuation
+    attenuation: str = "purity"  # attenuation of the features from the echo: "purity" (all-zero frequency) or
+                                 # "polarization" (polarization of the measured qubits after the echo)
 
 
 METHODS = {
     "QFedAvg": dict(precond="euclid", weights="data"),
     "QFedFisher": dict(precond="euclid", weights="fisher"),
-    "QFedQGT": dict(precond="bures", weights="re"),
-    # further baselines and ablations
+    # QFedQGT of the paper: natural gradient calibrated with both parts of the mixed-state quantum geometric tensor
+    # (see ``_finish_step``), loss derivative at the calibrated features, weights proportional to the estimated precisions
+    "QFedQGT": dict(precond="qgt", weights="invvar", features="calibrated", attenuation="polarization"),
+    # variants of QFedQGT: data shares in place of the precisions, and the attenuation of the features from the purity
+    "QFedQGT-data": dict(precond="qgt", weights="data", features="calibrated", attenuation="polarization"),
+    "QFedQGT-purity": dict(precond="qgt", weights="invvar", features="calibrated", attenuation="purity"),
+    # rules of the first revision of the paper (Bures metric without the calibration; see ``FIRST_REVISION_SCENARIOS``)
+    "QFedQGT-r1": dict(precond="bures", weights="re"),
     "QFedAvg-shots": dict(precond="euclid", weights="shots"),
     "QNG+data": dict(precond="pure", weights="data"),
     "Bures+data": dict(precond="bures", weights="data"),
     "Euclid+re": dict(precond="euclid", weights="re"),
     "QFedQGT-invvar": dict(precond="bures", weights="invvar"),
 }
+
+# Scenarios of the first revision.  In their results the name "QFedQGT" denotes the rule of that revision, the natural
+# gradient with the Bures metric and random-effects weights ("QFedQGT-r1"), so that the stored results stay reproducible.
+FIRST_REVISION_SCENARIOS: set = set()          # filled by qfedqgt.scenarios
+FIRST_REVISION_RULES = {"QFedQGT": "QFedQGT-r1"}
+
+
+def method_spec(name: str, scenario: str | None = None) -> dict:
+    """Definition of the rule ``name`` (text after "@" is a label), as used in the results of ``scenario``."""
+    base = name.split("@")[0]
+    if scenario in FIRST_REVISION_SCENARIOS:
+        base = FIRST_REVISION_RULES.get(base, base)
+    return METHODS[base]
 
 
 @dataclass
@@ -196,9 +224,28 @@ class RunConfig:
     eval_shots: int = 100
     eval_every: int = 1
     seed: int = 0
-    metric_inputs: int = 8            # number of minibatch inputs over which the metric is averaged
+    metric_inputs: int = 8            # number of inputs over which the metric is averaged
+    metric_fixed: bool = False        # True: the first ``metric_inputs`` local inputs of the client; False: minibatch inputs
+    record_data: bool = False         # True: the history also holds the updates, the measured features and their
+                                      # Jacobians, and the minibatches of every client
     lagged: bool = True               # weights of round t use the statistics reported up to round t - 1
     smoothing: float = 0.5            # weight of the newest report in the running (log-domain) variances
+
+
+SECOND_REVISION_FIELDS = ("metric_fixed", "record_data")
+
+
+def run_dict(cfg: RunConfig) -> dict:
+    """``cfg`` as a dictionary.  Fields added in the second revision are left out while they have their default
+    values, so that the records of the runs of the first revision are reproduced unchanged."""
+    from dataclasses import asdict, fields
+
+    out = asdict(cfg)
+    defaults = {f.name: f.default for f in fields(RunConfig)}
+    for name in SECOND_REVISION_FIELDS:
+        if out[name] == defaults[name]:
+            del out[name]
+    return out
 
 
 # --------------------------------------------------------------------------- aggregation rules
@@ -268,13 +315,18 @@ class _ClientState:
     grad: np.ndarray | None = None
     echo_hits: float = 0.0        # cumulative echo survival counts (device characterization)
     echo_total: float = 0.0
+    echo_z: float = 0.0           # cumulative sum of the outcomes +1/-1 of the measured qubits after the echo
     p_hat: float = np.nan
     kappa_hat: float = 1.0
+    alpha_hat: float = np.nan     # attenuation of the features used for the calibration
+    features: np.ndarray | None = None    # measured features of the minibatch (B, C)
+    jacobian: np.ndarray | None = None    # measured Jacobian of the features (B, d, C)
+    batch: np.ndarray | None = None       # indices of the minibatch in the local dataset
     pending: dict = field(default_factory=dict)
 
 
 def _needs_purity(method: Method) -> bool:
-    return method.precond == "bures"
+    return method.precond in ("bures", "qgt")
 
 
 def _prepare_step(model: VQC, client: Client, st: _ClientState, method: Method, cfg: RunConfig,
@@ -288,6 +340,7 @@ def _prepare_step(model: VQC, client: Client, st: _ClientState, method: Method, 
         e = t.echo()
         reqs.append(Request(client.device, e, e.angles(Xb, st.theta), cfg.echo_shots, tag="echo"))
     st.pending = dict(Xb=Xb, yb=yb, reqs=reqs)
+    st.batch = idx
     return reqs
 
 
@@ -298,8 +351,9 @@ def _finish_step(model: VQC, client: Client, st: _ClientState, method: Method, c
     Xb, yb, reqs = st.pending["Xb"], st.pending["yb"], st.pending["reqs"]
     B = len(yb)
     P = np.eye(d)
-    if method.precond in ("pure", "bures"):
-        G = _mean_metric(model, Xb[: cfg.metric_inputs], st.theta)
+    if method.precond in ("pure", "bures", "qgt"):
+        Xg = client.X[: cfg.metric_inputs] if cfg.metric_fixed else Xb[: cfg.metric_inputs]
+        G = _mean_metric(model, Xg, st.theta)
         P = geo.regularized_inverse(G, method.eps)
     if _needs_purity(method):
         c = reqs[1].counts[0]
@@ -309,7 +363,22 @@ def _finish_step(model: VQC, client: Client, st: _ClientState, method: Method, c
         st.p_hat = float(min(geo.depolarizing_from_purity(gamma, N), cfg.p_max))
         st.kappa_hat = float(geo.kappa(st.p_hat, N))
         P = P / st.kappa_hat
-    gb, loss = model.per_sample_gradients(reqs[0].counts[0], yb, client.shots)   # (B, d), (B,)
+        # attenuation of the features: 1 - p_hat from the purity or, for "polarization", the square root of the
+        # polarization of the measured qubits after the echo (both equal 1 - p under global depolarizing noise)
+        st.echo_z += float((c @ model.obs).sum())
+        st.alpha_hat = 1.0 - st.p_hat
+        if method.attenuation == "polarization":
+            pol = st.echo_z / (st.echo_total * model.obs.shape[1])
+            st.alpha_hat = float(max(np.sqrt(max(pol, 0.0)), 1.0 - cfg.p_max))
+        if method.precond == "qgt":
+            # calibration with the attenuation chi = kappa / alpha of the incompatibility ratio (mean Uhlmann curvature).
+            # The step of the Bures metric alone exceeds the noiseless natural gradient by 1 / chi; with chi the
+            # preconditioner is chi (G_k + kappa eps)^-1 = (G + eps)^-1 / alpha.
+            P = P * (st.kappa_hat / st.alpha_hat)
+    scale = 1.0 / st.alpha_hat if (method.features == "calibrated" and _needs_purity(method)) else 1.0
+    gb, loss = model.per_sample_gradients(reqs[0].counts[0], yb, client.shots, feature_scale=scale)   # (B, d), (B,)
+    if cfg.record_data:
+        st.features, st.jacobian = model.per_sample_jacobian(reqs[0].counts[0], B, client.shots)
     g = gb.mean(axis=0)
     step = -method.lr * P @ g
     # within-client variance of the step (shots and minibatch): squared standard error of the mean
@@ -389,10 +458,12 @@ def run_federated(model: VQC, clients: list, methods: list, cfg: RunConfig, thet
     shots = np.array([c.shots for c in clients], float)
     t = model.template
     theta = {m.name: theta0.copy() for m in methods}
-    carry = {m.name: [(0.0, 0.0)] * K for m in methods}       # cumulative echo statistics per client
+    carry = {m.name: [(0.0, 0.0, 0.0)] * K for m in methods}  # cumulative echo statistics per client
     memory = {m.name: {} for m in methods}                    # running statistics of the server
     keys = ("round", "acc_exact", "loss_exact", "acc_shots", "weights", "sigma2", "zeta2", "p_hat",
             "kappa_hat", "train_loss", "theta")
+    if cfg.record_data:
+        keys += ("deltas", "alpha_hat", "features", "jacobians", "batches")
     hist = {m.name: {k: [] for k in keys} for m in methods}
     for m in methods:
         hist[m.name]["theta"].append(theta0.copy())
@@ -417,7 +488,8 @@ def run_federated(model: VQC, clients: list, methods: list, cfg: RunConfig, thet
     evaluate(0)
     for r in range(1, cfg.rounds + 1):
         states = {m.name: [_ClientState(theta[m.name].copy(), echo_hits=carry[m.name][k][0],
-                                        echo_total=carry[m.name][k][1]) for k in range(K)] for m in methods}
+                                        echo_total=carry[m.name][k][1], echo_z=carry[m.name][k][2])
+                           for k in range(K)] for m in methods}
         for step in range(cfg.local_steps):
             reqs = []
             for m in methods:
@@ -431,8 +503,15 @@ def run_federated(model: VQC, clients: list, methods: list, cfg: RunConfig, thet
         for m in methods:
             sts = states[m.name]
             new_theta, w, sigma2, zeta2 = _aggregate(m, theta[m.name], sts, share, shots, t.blocks, cfg, memory[m.name])
+            if cfg.record_data:
+                h = hist[m.name]
+                h["deltas"].append(np.array([st.theta - theta[m.name] for st in sts]))     # update of every client
+                h["alpha_hat"].append([st.alpha_hat for st in sts])
+                h["features"].append(np.array([st.features for st in sts]))
+                h["jacobians"].append(np.array([st.jacobian for st in sts]))
+                h["batches"].append(np.array([st.batch for st in sts]))
             theta[m.name] = new_theta
-            carry[m.name] = [(st.echo_hits, st.echo_total) for st in sts]
+            carry[m.name] = [(st.echo_hits, st.echo_total, st.echo_z) for st in sts]
             h = hist[m.name]
             h["weights"].append(w)
             h["sigma2"].append(sigma2)
