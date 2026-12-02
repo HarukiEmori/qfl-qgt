@@ -281,14 +281,15 @@ def demonstration(name: str = "demonstration-reimei-E", out: str | None = None) 
         st = STYLE[m]
         ax.plot(r, mean, color=st["color"], ls=st["ls"], marker=st["marker"], ms=3, lw=1.2, label=st["label"])
         ax.fill_between(r, mean - se, mean + se, color=st["color"], alpha=0.15, lw=0)
-    ax.set_xlabel("Round"); ax.set_ylabel("Test accuracy")
+    ax.set_xlabel("Round"); ax.set_ylabel("Test accuracy (noiseless circuit)")
     ax.set_xlim(0, len(mean) - 1)
     ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
     ax.legend(loc="lower right", frameon=False)
     ax.text(0.02, 0.95, "(a)", transform=ax.transAxes, va="top")
     ax = axes[1]
-    rules = (("plain", "Plain\ngradient"), ("bures", "Bures metric\nalone"), ("both", "Both parts\n(QFedQGT)"))
+    rules = (("plain", "Plain\ngradient"), ("bures", "Bures metric\nalone"), ("both", "Both factors\n(QFedQGT)"))
     width = 0.36
+    top = 0.0
     for j, (g, color, label) in enumerate((("reference", "#7f7f7f", "Reference clients"), ("noisy", "#d62728", "Noisy clients"))):
         if g not in ur["slope"] or not ur["slope"][g]:
             continue
@@ -296,9 +297,11 @@ def demonstration(name: str = "demonstration-reimei-E", out: str | None = None) 
         errs = [ur["slope"][g][k]["se"] for k, _ in rules]
         ax.bar(np.arange(3) + (j - 0.5) * width, vals, width, yerr=errs, color=color, alpha=0.85, capsize=2, label=label,
                error_kw=dict(lw=0.8))
+        top = max(top, max(v + e for v, e in zip(vals, errs)))
     ax.axhline(1.0, color="k", lw=0.8, ls=":")
     ax.set_xticks(np.arange(3)); ax.set_xticklabels([lab for _, lab in rules])
     ax.set_ylabel("Update relative to noiseless")
+    ax.set_ylim(0, 1.4 * top)                                         # room for the legend above the bars
     ax.legend(loc="upper left", frameon=False)
     ax.text(0.98, 0.95, "(b)", transform=ax.transAxes, va="top", ha="right")
     fig.tight_layout()
