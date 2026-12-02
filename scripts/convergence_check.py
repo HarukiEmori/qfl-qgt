@@ -16,8 +16,12 @@ shares, for several numbers of shots per circuit, all with the same step size, a
     * the variance S of the aggregated direction, averaged over the same rounds, computed from the variances
       that the clients reported and the weights that the server used.
 
-If the statistical term governs the late rounds, the two rules and all numbers of shots fall on one increasing
-curve of the gradient against S, and the precision weights lie at smaller S than the data shares.
+The stored result (40 rounds, step size 0.05, eight seeds) shows two things.  The variance S of the aggregate is
+smaller with the precision weights than with the data shares for every number of shots, by a factor between 1.3
+(128 shots) and 3.1 (4 shots), as Theorem 2 states for the exact precisions.  The squared gradient of the late
+rounds lies between 0.010 and 0.016 for both rules and all numbers of shots, with standard errors of 0.002 to
+0.004, and does not resolve the statistical term of the bound: after 40 rounds the optimization term still
+dominates.  The paper therefore does not use this run as a test of Theorem 3.
 
     python scripts/convergence_check.py --workers 12       # writes results/convergence-check.json
 """
