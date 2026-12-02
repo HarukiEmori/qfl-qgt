@@ -32,9 +32,12 @@ results and remain reproducible.
    `g_k` whose loss derivative is evaluated at the calibrated features (measured features divided by `alpha_k`).
    Under global depolarizing noise the mean of this update is the natural-gradient step of the noiseless circuit
    for every noise strength (Theorem 1; `scripts/verify_theory.py`, `tests/test_calibration.py`).
+   With `G_k = kappa_k G` the update equals `-(eta / alpha_k) (G + eps)^-1 g_k`: the purity estimate cancels.
+   The factors `kappa_k` and `chi_k` enter separately in the check of the update rule
+   (`scripts/demonstration_summary.py`) and for a client that measures its Bures metric on the device.
 3. *Aggregation.*  The client reports `Delta_k` and the squared standard error of its direction, and the server
    uses weights proportional to the inverse variances reported in earlier rounds.  These weights give the
-   highest signal-to-noise ratio of a linear aggregate (Theorem 2).
+   highest signal-to-noise ratio of a weighted sum of the updates with scalar weights (Theorem 2).
 
 **Names.**  In the scenarios of the first revision (`qfedqgt.federated.FIRST_REVISION_SCENARIOS`) the name
 `QFedQGT` denotes the rule of that revision, the natural gradient with the Bures metric alone and random-effects
@@ -52,6 +55,9 @@ python scripts/run_campaign.py select --scenarios demonstration
 python scripts/run_emulator.py --backend local --name demonstration-local      # the runs in the local model
 python scripts/demonstration_summary.py --name demonstration-local             # accuracies and the check of the update rule
 python scripts/device_geometry.py --check                                      # client geometry under gate-level noise
+python scripts/demonstration_design.py                                         # design study: 8, 16 and 64 shots (local model)
+python scripts/demonstration_rounds.py                                         # design study: 10 and 15 rounds (local model)
+python scripts/capacity_check.py demonstration                                 # accuracy of the noiseless circuit with exact gradients
 # on the emulator (requires an account with access to reimei-E and `qnx login`)
 PYTHON=python scripts/emulator_campaign_after_precheck.sh demonstration-smoke demonstration-reimei-E \
     --scenarios demonstration --seeds 900 901 --rounds 1 --no-eval
@@ -81,6 +87,7 @@ python scripts/make_figures.py demonstration
 | `scripts/emulator_precheck.py`, `scripts/emulator_campaign_after_precheck.sh` | Tests of a short pre-check run on the emulator (jobs completed, finite results, expected noise strengths), and a script that starts a campaign only after these tests pass |
 | `scripts/demonstration_summary.py` | Analysis of the demonstration: accuracies, paired differences, and the check of the update rule from the recorded Jacobians |
 | `scripts/device_geometry.py` | Bures metric, mean Uhlmann curvature and feature Jacobian of a client of the demonstration under gate-level noise, against the estimates from its echo circuit |
+| `scripts/demonstration_design.py`, `scripts/demonstration_rounds.py` | Design studies of the demonstration in the local model: dependence on the number of shots and on the number of rounds |
 | `scripts/nexus_device_info.py` | Stores the description of a Nexus device (gate set, connectivity, error parameters) at the time of a campaign |
 | `scripts/emulator_design.py` | Candidate designs of the two-class emulator experiment of the first revision, compared in the local model before the runs |
 | `scripts/emulator_multiplier_check.py` | Echo frequency of the noisy clients in the pre-check run, the matched multiplier of the local model, and the step sizes and prediction of the two-class experiment at several multipliers |
