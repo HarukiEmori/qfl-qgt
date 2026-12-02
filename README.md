@@ -30,11 +30,15 @@ results and remain reproducible.
    `alpha = 1-p`.
 2. *Local update.*  `Delta_k = -eta chi_k (G_k + kappa_k eps)^-1 g_k`, with the parameter-shift gradient
    `g_k` whose loss derivative is evaluated at the calibrated features (measured features divided by `alpha_k`).
-   Under global depolarizing noise the mean of this update is the natural-gradient step of the noiseless circuit
-   for every noise strength (Theorem 1; `scripts/verify_theory.py`, `tests/test_calibration.py`).
+   Under global depolarizing noise, and for the loss derivative of the noiseless model, the mean of this update is
+   the natural-gradient step of the noiseless circuit for every noise strength (Theorem 1;
+   `scripts/verify_theory.py`, `tests/test_calibration.py`).  The measured loss derivative adds a bias at a finite
+   number of shots.
    With `G_k = kappa_k G` the update equals `-(eta / alpha_k) (G + eps)^-1 g_k`: the purity estimate cancels.
    The factors `kappa_k` and `chi_k` enter separately in the check of the update rule
    (`scripts/demonstration_summary.py`) and for a client that measures its Bures metric on the device.
+   The sizes that this check reports are least-squares coefficients with respect to the direction of the
+   noiseless circuit (mean components), not ratios of the lengths of the measured directions.
 3. *Aggregation.*  The client reports `Delta_k` and the squared standard error of its direction, and the server
    uses weights proportional to the inverse variances reported in earlier rounds.  These weights give the
    highest signal-to-noise ratio of a weighted sum of the updates with scalar weights (Theorem 2).
