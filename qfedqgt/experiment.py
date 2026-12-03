@@ -35,13 +35,14 @@ class Scenario:
     encoding: tuple | None = None         # input component encoded by every qubit (None: component q on qubit q)
     entangler: str = "linear"             # pairs and order of the entangling gates (qfedqgt.sim.entangling_pairs)
     memory_scaled: bool = True            # False: the multiplier of a device scales its gate faults only
+    loss: str = "ce"                      # loss of the classifier (qfedqgt.model.VQC)
 
     @property
     def n_clients(self) -> int:
         return len(self.gate_scales)
 
 
-SECOND_DESIGN_FIELDS = ("readout", "encoding", "entangler", "memory_scaled")
+SECOND_DESIGN_FIELDS = ("readout", "encoding", "entangler", "memory_scaled", "loss")
 
 
 def scenario_dict(sc: Scenario) -> dict:
@@ -66,7 +67,7 @@ def build(sc: Scenario, seed: int, base_noise: sim.NoiseModel | None = None, dev
     """
     base = base_noise or sim.NoiseModel.reimei()
     t = sim.layered_ansatz(sc.n_qubits, sc.layers, sc.entangler, sc.encoding)
-    model = VQC(t, len(sc.classes), beta=sc.beta, readout=sc.readout)
+    model = VQC(t, len(sc.classes), beta=sc.beta, readout=sc.readout, loss=sc.loss)
     memory = None if sc.memory_scaled else 1.0     # multiplier of the idling faults (None: that of the gates)
     ds = data.load_mnist(sc.classes, t.n_data, sc.n_train_per_class, sc.n_test_per_class,
                          angle_scale=sc.angle_scale, seed=seed)

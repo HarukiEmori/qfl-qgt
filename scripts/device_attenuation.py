@@ -52,6 +52,9 @@ def main(argv=None) -> None:
     ap.add_argument("--scales", nargs="+", type=float, default=[1, 100, 200, 300, 400])
     ap.add_argument("--memory-scaled", action="store_true",
                     help="multiply the memory error by the multiplier as well (default: as in the scenario)")
+    ap.add_argument("--emission-fixed", action="store_true",
+                    help="do not multiply the probability of a spontaneous emission (the multiplier scales the "
+                         "depolarizing part of the gate faults only)")
     ap.add_argument("--shots", type=int, default=150)
     ap.add_argument("--inputs", type=int, default=12)
     ap.add_argument("--thetas", type=int, default=4, help="random parameter vectors (uniform in [-pi, pi])")
@@ -83,13 +86,15 @@ def main(argv=None) -> None:
     out_dir = os.path.join(ROOT, "results", "device-attenuation")
     ex = NexusExecutor(a.project, os.path.join(out_dir, f"cache-{stem}"), segments=C, run_name=f"attenuation-{stem}",
                        timeout=a.timeout, cached_only=a.cached_only)
-    devices = [DeviceProfile(a.device, float(s), memory_scaled=memory_scaled) for s in a.scales]
+    devices = [DeviceProfile(a.device, float(s), memory_scaled=memory_scaled, emission_fixed=a.emission_fixed)
+               for s in a.scales]
     fwd = [Request(d, t, A_fwd, a.shots, tag=f"forward-{d.tag}") for d in devices]
     echo = [Request(d, e, A_echo, a.shots, tag=f"echo-{d.tag}") for d in devices]
     with provenance.record_run("attenuation of the one-qubit expectation values on a device",
                                entry="scripts/device_attenuation.py", executor=ex,
                                parameters=dict(scenario=a.scenario, entangler=entangler, encoding=sc.encoding,
-                                               memory_scaled=memory_scaled, scales=a.scales, shots=a.shots,
+                                               memory_scaled=memory_scaled, emission_fixed=a.emission_fixed,
+                                               scales=a.scales, shots=a.shots,
                                                inputs=a.inputs, thetas=a.thetas, seed=a.seed),
                                save_to=os.path.join(out_dir, f"{stem}-provenance.json"), replay=a.cached_only) as rec:
         ex.run(fwd + echo)
@@ -126,7 +131,8 @@ def main(argv=None) -> None:
                   flush=True)
         jobs = ex.job_records
         result = dict(device=a.device, scenario=a.scenario, entangler=entangler, encoding=sc.encoding,
-                      memory_scaled=memory_scaled, layers=sc.layers, qubits=n, shots=a.shots, inputs=a.inputs,
+                      memory_scaled=memory_scaled, emission_fixed=a.emission_fixed, layers=sc.layers, qubits=n,
+                      shots=a.shots, inputs=a.inputs,
                       thetas=a.thetas, seed=a.seed,
                       cost_charged_hqc=float(sum(j["cost"] for j in jobs if isinstance(j.get("cost"), (int, float)))),
                       cost_formula_hqc=ex.cost_estimate,

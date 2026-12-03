@@ -84,34 +84,52 @@ def login_status() -> str:
     return "Nexus login: valid"
 
 
+# fractions of the one-qubit and two-qubit gate faults of reimei-E that are spontaneous emissions
+# (``p1_emission_ratio`` and ``p2_emission_ratio`` as listed by the service on 2026-12-02; results/*/device-info.json)
+EMISSION_RATIOS = dict(p1=0.32, p2=0.3)
+
+
 @dataclass(frozen=True)
 class DeviceProfile:
-    """Emulated device of one client: the emulator with rescaled gate errors and, by default, memory errors."""
+    """Emulated device of one client: the emulator with rescaled gate errors and, by default, memory errors.
+
+    The gate faults of the emulator are depolarizing faults, except for a fraction that is a spontaneous emission
+    (``EMISSION_RATIOS``), half of which leaves the qubit outside the computational space.  With ``emission_fixed``
+    the multiplier scales the depolarizing part only: the emission fractions are divided by ``gate_scale``, so that
+    the probability of an emission stays that of the emulator with its own error parameters.
+    """
     device_name: str = "reimei-E"
     gate_scale: float = 1.0      # multiplies the one-qubit and two-qubit fault probabilities
     noisy: bool = True
     memory_scaled: bool = True   # True: the memory error is multiplied by ``gate_scale`` as well
+    emission_fixed: bool = False  # True: the probability of a spontaneous emission is not multiplied
 
     def error_params(self) -> dict | None:
         if not self.noisy or self.gate_scale == 1.0:
             return None
         s = float(self.gate_scale)
-        if not self.memory_scaled:
-            return dict(p1_scale=s, p2_scale=s)
-        return dict(p1_scale=s, p2_scale=s, memory_scale=s)
+        out = dict(p1_scale=s, p2_scale=s)
+        if self.memory_scaled:
+            out["memory_scale"] = s
+        if self.emission_fixed:
+            out.update(p1_emission_ratio=EMISSION_RATIOS["p1"] / s, p2_emission_ratio=EMISSION_RATIOS["p2"] / s)
+        return out
 
     def key_dict(self) -> dict:
-        """Fields that identify the device in the cache keys and in the job log.  ``memory_scaled`` is left out
-        while it has its default value, so that the keys of the earlier campaigns are unchanged."""
+        """Fields that identify the device in the cache keys and in the job log.  ``memory_scaled`` and
+        ``emission_fixed`` are left out while they have their default values, so that the keys of the earlier
+        campaigns are unchanged."""
         out = asdict(self)
         if self.memory_scaled:
             del out["memory_scaled"]
+        if not self.emission_fixed:
+            del out["emission_fixed"]
         return out
 
     @property
     def tag(self) -> str:
-        return (f"{self.device_name}-{'x' if self.memory_scaled else 'g'}{self.gate_scale:g}"
-                + ("" if self.noisy else "-noiseless"))
+        kind = "x" if self.memory_scaled else ("d" if self.emission_fixed else "g")
+        return f"{self.device_name}-{kind}{self.gate_scale:g}" + ("" if self.noisy else "-noiseless")
 
 
 # --------------------------------------------------------------------------- programs

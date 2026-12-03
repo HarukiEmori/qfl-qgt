@@ -1,7 +1,7 @@
 #!/usr/bin/env python
-"""Analysis of the demonstration (scenario ``demonstration``): accuracies and the check of the update rule.
+"""Analysis of the demonstration (scenarios ``demonstration`` and ``demonstration2``): accuracies and the check of the update rule.
 
-Input: the result files ``results/<name>/demonstration-seed<seed>.npz`` of a campaign of
+Input: the result files ``results/<name>/<scenario>-seed<seed>.npz`` of a campaign of
 ``scripts/run_emulator.py`` (on the emulator, or with ``--backend local`` in the gate-level model).
 
 1. Accuracy.  Final test accuracy of every method measured on the device, and the accuracy of the noiseless
@@ -21,7 +21,8 @@ Input: the result files ``results/<name>/demonstration-seed<seed>.npz`` of a cam
    The factors ``kappa_k`` (from the purity) and ``alpha_k`` (from the polarization of the measured qubits after
    the echo) are those that the client estimated in the same round.  The directions are linear in the measured
    data, so that the comparison has no bias from the nonlinearity of the loss.
-3. Attenuation of the features: slope of the measured features against the features of the noiseless circuit.
+3. Attenuation of the features: slope of the measured features against the features of the noiseless circuit,
+   for all features together and for every feature (readout qubit) separately.
 4. Weights of the server and the efficiency of averaging (Theorem 2).
 
     python scripts/demonstration_summary.py --name demonstration-reimei-E
@@ -48,7 +49,7 @@ from qfedqgt.experiment import build                      # noqa: E402
 from qfedqgt.federated import _mean_metric                # noqa: E402
 
 METHODS = ("QFedAvg", "QFedFisher", "QFedQGT")
-SCENARIO = "demonstration"
+SCENARIO = "demonstration"        # set by main() to the scenario of the campaign
 EPS = 0.05
 
 
@@ -98,6 +99,7 @@ def update_rule(runs: dict) -> dict:
     rules = ("plain", "bures", "both")
     slope = {g: {r: [] for r in rules} for g in groups}
     feat = {m: {g: [] for g in groups} for m in METHODS}
+    feat_q = {m: {g: [] for g in groups} for m in METHODS}       # attenuation of every feature (readout qubit)
     factors = {g: dict(purity=[], alpha=[], alpha_purity=[], kappa=[], chi=[]) for g in groups}
     N = 2 ** sc.n_qubits
     for seed in sorted(runs):
@@ -109,14 +111,16 @@ def update_rule(runs: dict) -> dict:
             if f"{m}/features" not in run:
                 continue
             thetas, F, batches = run[f"{m}/theta"], run[f"{m}/features"], run[f"{m}/batches"]
-            num = {g: 0.0 for g in groups}; den = {g: 0.0 for g in groups}
+            C = F.shape[-1]
+            num = {g: np.zeros(C) for g in groups}; den = {g: np.zeros(C) for g in groups}
             for r in range(F.shape[0]):
                 for g, ks in groups.items():
                     for k in ks:
                         phi = model.features_exact(clients[k].X[batches[r, k]], thetas[r])
-                        num[g] += float(np.sum(F[r, k] * phi)); den[g] += float(np.sum(phi * phi))
+                        num[g] += np.sum(F[r, k] * phi, axis=0); den[g] += np.sum(phi * phi, axis=0)
             for g in groups:
-                feat[m][g].append(num[g] / den[g])
+                feat[m][g].append(float(num[g].sum() / den[g].sum()))
+                feat_q[m][g].append((num[g] / den[g]).tolist())
         m = "QFedQGT"
         if f"{m}/jacobians" not in run:
             continue
@@ -156,8 +160,17 @@ def update_rule(runs: dict) -> dict:
                 mu, se = mean_se(slope[g][rname])
                 out["slope"][g][rname] = dict(mean=mu, se=se, per_seed=slope[g][rname])
         out["factors"][g] = {k: dict(zip(("mean", "se"), mean_se(v))) for k, v in factors[g].items() if v}
+    out["features_by_qubit"] = {}
     for m in METHODS:
         out["features"][m] = {g: dict(zip(("mean", "se"), mean_se(v))) for g, v in feat[m].items() if v}
+        out["features_by_qubit"][m] = {}
+        for g, v in feat_q[m].items():
+            if v:
+                arr = np.array(v)                                   # (seeds, C)
+                out["features_by_qubit"][m][g] = dict(
+                    qubits=list(sc.readout) if sc.readout else list(range(arr.shape[1])),
+                    mean=arr.mean(axis=0).tolist(),
+                    se=(arr.std(axis=0, ddof=1) / np.sqrt(len(arr))).tolist() if len(arr) > 1 else None)
     return out
 
 
@@ -191,6 +204,8 @@ def main(argv=None) -> None:
     ap.add_argument("--name", default="demonstration-reimei-E", help="campaign folder in results/")
     ap.add_argument("--check", action="store_true", help="compare with the stored summary instead of writing it")
     a = ap.parse_args(argv)
+    global SCENARIO
+    SCENARIO = S.campaign_scenarios(a.name)[0]
     runs = load(a.name)
     if not runs:
         sys.exit(f"no result files in results/{a.name}")
@@ -210,6 +225,8 @@ def main(argv=None) -> None:
         print(f"  factors of the {g} clients: " + "  ".join(f"{k} {x['mean']:.3f}" for k, x in v.items()))
     for m, v in ur["features"].items():
         print(f"  measured features against noiseless features, {m}: " + "  ".join(f"{g} {x['mean']:.3f} ± {x['se']:.3f}" for g, x in v.items()))
+    for g, x in ur["features_by_qubit"].get("QFedQGT", {}).items():
+        print(f"  the same for every readout qubit {x['qubits']}, QFedQGT, {g}: " + "  ".join(f"{v:.3f}" for v in x["mean"]))
     print("  weights:", json.dumps(res["weights"]))
     path = os.path.join(ROOT, "results", f"{a.name}-summary.json")
     if a.check:

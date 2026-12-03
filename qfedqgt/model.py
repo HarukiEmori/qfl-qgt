@@ -30,11 +30,15 @@ class VQC:
     """Classifier whose class scores are ``beta <Z_c>`` on the readout qubits.
 
     ``readout`` lists the readout qubit of every class; the default is the first ``n_classes`` qubits.
+    ``loss`` is ``"ce"`` (softmax cross-entropy of the scores ``beta <Z_c>``) or ``"square"`` (half the squared
+    distance of the scores from the targets +1 for the class of the sample and -1 for the other classes; its
+    derivative is linear in the features, so that the gradient estimate of a client has no bias from the shots).
     """
     template: sim.Template
     n_classes: int
     beta: float = 4.0
     readout: tuple | None = None
+    loss: str = "ce"
 
     def __post_init__(self):
         if self.n_classes > self.template.n:
@@ -46,7 +50,14 @@ class VQC:
 
     # ------------------------------------------------------------------ loss
     def loss_and_dphi(self, phi: np.ndarray, y: np.ndarray):
-        """Cross-entropy of every sample and its gradient with respect to the features."""
+        """Loss of every sample and its gradient with respect to the features."""
+        if self.loss == "square":
+            target = -np.ones_like(phi)
+            target[np.arange(len(y)), y] = 1.0
+            diff = self.beta * phi - target
+            return 0.5 * np.sum(diff ** 2, axis=-1), self.beta * diff
+        if self.loss != "ce":
+            raise ValueError(self.loss)
         p = softmax(self.beta * phi)
         loss = -np.log(np.clip(p[np.arange(len(y)), y], 1e-12, None))
         dphi = self.beta * p
