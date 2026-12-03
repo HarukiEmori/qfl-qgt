@@ -86,20 +86,32 @@ def login_status() -> str:
 
 @dataclass(frozen=True)
 class DeviceProfile:
-    """Emulated device of one client: the emulator with rescaled gate and memory errors."""
+    """Emulated device of one client: the emulator with rescaled gate errors and, by default, memory errors."""
     device_name: str = "reimei-E"
-    gate_scale: float = 1.0      # multiplies the one-qubit, two-qubit and memory error rates
+    gate_scale: float = 1.0      # multiplies the one-qubit and two-qubit fault probabilities
     noisy: bool = True
+    memory_scaled: bool = True   # True: the memory error is multiplied by ``gate_scale`` as well
 
     def error_params(self) -> dict | None:
         if not self.noisy or self.gate_scale == 1.0:
             return None
         s = float(self.gate_scale)
+        if not self.memory_scaled:
+            return dict(p1_scale=s, p2_scale=s)
         return dict(p1_scale=s, p2_scale=s, memory_scale=s)
+
+    def key_dict(self) -> dict:
+        """Fields that identify the device in the cache keys and in the job log.  ``memory_scaled`` is left out
+        while it has its default value, so that the keys of the earlier campaigns are unchanged."""
+        out = asdict(self)
+        if self.memory_scaled:
+            del out["memory_scaled"]
+        return out
 
     @property
     def tag(self) -> str:
-        return f"{self.device_name}-x{self.gate_scale:g}" + ("" if self.noisy else "-noiseless")
+        return (f"{self.device_name}-{'x' if self.memory_scaled else 'g'}{self.gate_scale:g}"
+                + ("" if self.noisy else "-noiseless"))
 
 
 # --------------------------------------------------------------------------- programs
@@ -563,7 +575,7 @@ class NexusExecutor(_ProgramExecutor):
 
     def _key(self, device, template, chunk, shots) -> str:
         h = hashlib.sha1()
-        h.update(json.dumps(asdict(device), sort_keys=True).encode())
+        h.update(json.dumps(device.key_dict(), sort_keys=True).encode())
         h.update(str(shots).encode())
         h.update(repr([(g.kind, g.qubits) for g in template.gates]).encode())
         h.update(np.ascontiguousarray(np.round(chunk, 12)).tobytes())
@@ -708,7 +720,7 @@ class NexusExecutor(_ProgramExecutor):
                                             name=name, project=self.project, max_cost=cost)
             ref_ids = [str(r.id) for r in refs]
             jobs.append(dict(job=job, part=part, ref_ids=ref_ids, name=name, source="submitted"))
-            self._log(dict(event="submitted", name=name, job_id=str(job.id), device=asdict(device),
+            self._log(dict(event="submitted", name=name, job_id=str(job.id), device=device.key_dict(),
                            shots=sorted(set(shots)), circuit_shots=int(sum(len(specs[j][1]) * specs[j][2] for j in part)),
                            programs=len(part), keys=[keys[j] for j in part], ref_ids=ref_ids, program_shots=shots,
                            commit=self._program.get("commit"), modified=bool(self._program.get("modified")),

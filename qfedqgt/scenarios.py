@@ -176,6 +176,25 @@ CAMPAIGN_EXPERIMENT.update({**{name: "demonstration" for name in DEMO_CAMPAIGNS}
                             "demonstration-smoke": "demonstration"})
 
 
+# --------------------------------------------------------------------------- second design of the demonstration
+# The first design above reads out the qubits 0 and 1 of the chain.  On the emulator the noise of a noisy client
+# attenuates the two features by different factors (0.60 and 0.27 at the multiplier 300), because the two qubits take
+# part in different numbers of entangling gates and because the multiplied memory error acts on the idle qubits.
+# The method calibrates the features with one factor, so the second design makes the two features equivalent:
+# the readout qubits are the two central qubits of the chain, the central pair is entangled first, and the
+# multiplier of a noisy device scales its gate faults only.  The two most informative principal components are
+# encoded on the readout qubits.  See plans/demonstration2.md.
+DEMO2_SCALE = 300.0                 # provisional value; fixed in plans/demonstration2.md
+DEMO2_LOCAL_SCALE = 300.0           # multiplier of the local model that reproduces the emulator (provisional)
+DEMO2_SHOTS = 16                    # provisional
+_DEMO2 = dict(classes=(0, 1), n_qubits=4, layers=1, beta=4.0, angle_scale=0.5, n_per_client=40, n_train_per_class=400,
+              n_test_per_class=100, gate_scales=(1.0,) * 2 + (DEMO2_SCALE,) * 6,
+              local_scales=(1.0,) * 2 + (DEMO2_LOCAL_SCALE,) * 6, shots=(DEMO2_SHOTS,) * 8,
+              readout=(1, 2), encoding=(2, 0, 1, 3), entangler="center", memory_scaled=False)
+SCENARIOS["demonstration2"] = Scenario(name="demonstration2", **_DEMO2)
+DEMO2_SCENARIOS = ("demonstration2",)
+
+
 def _experiment_of(scenario: str) -> dict | None:
     return next((e for e in EMULATOR_EXPERIMENTS.values() if scenario in e["scenarios"]), None)
 
@@ -226,7 +245,7 @@ def eval_inputs(scenario: str) -> int:
 
 def simulation_scenarios() -> tuple:
     """Scenarios of the simulations with the gate-level model (all scenarios outside the emulator experiments)."""
-    other = emulator_scenarios() + CALIBRATION_SCENARIOS
+    other = emulator_scenarios() + CALIBRATION_SCENARIOS + DEMO2_SCENARIOS
     return tuple(k for k in SCENARIOS if k not in other)
 
 # step-size grids of scripts/run_campaign.py (stage "tune")

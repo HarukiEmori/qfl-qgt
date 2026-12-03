@@ -21,7 +21,7 @@ from functools import lru_cache
 import numpy as np
 
 __all__ = [
-    "Gate", "Template", "NoiseModel", "layered_ansatz", "statevector", "density",
+    "Gate", "Template", "NoiseModel", "layered_ansatz", "entangling_pairs", "statevector", "density",
     "probabilities", "sample_counts", "shifted_angles", "z_observables", "pure_qgt",
     "density_derivatives",
 ]
@@ -103,21 +103,45 @@ class Template:
         return sum(1 for g in self.gates if g.kind == kind)
 
 
-def layered_ansatz(n: int, layers: int, entangler: str = "linear") -> Template:
+def entangling_pairs(n: int, entangler: str = "linear") -> list:
+    """Qubit pairs of the ZZMax gates of one layer, in the order of their execution.
+
+    ``"linear"``: the chain (0,1), (1,2), ...; ``"ring"``: the chain closed by (n-1, 0);
+    ``"center"``: the chain executed from its central pair outwards, (n/2-1, n/2) first.  With the order
+    ``"center"`` on four qubits the two central qubits take part in two gates each and the gates of the outer
+    pairs follow the gate of the central pair, so that depolarizing faults of the gates attenuate every
+    one-qubit expectation value of a central qubit by the same factor (see ``plans/demonstration2.md``).
+    """
+    pairs = [(q, q + 1) for q in range(n - 1)]
+    if entangler == "linear":
+        return pairs
+    if entangler == "ring":
+        return pairs + ([(n - 1, 0)] if n > 2 else [])
+    if entangler == "center":
+        mid = (n - 2) / 2.0
+        return sorted(pairs, key=lambda pr: (abs(pr[0] - mid), pr[0]))
+    raise ValueError(entangler)
+
+
+def layered_ansatz(n: int, layers: int, entangler: str = "linear", encoding=None) -> Template:
     """Data re-uploading ansatz.
 
     Layer ``l`` applies ``ry(x)`` on every qubit (``n`` new input components), a chain
     of ZZMax gates, and the trainable block ``rz(theta) ry(theta)`` on every qubit.
     The trainable block comes last so that the final rotations fix the measured basis.
+    ``encoding[q]`` is the input component (within the layer) that qubit ``q`` encodes; the default
+    assigns component ``q`` to qubit ``q``.  ``entangler`` selects the pairs and the order of the
+    ZZMax gates (:func:`entangling_pairs`).
     """
     gates, blocks, ent = [], [], []
     k = 0
+    enc = tuple(range(n)) if encoding is None else tuple(encoding)
+    if sorted(enc) != list(range(n)):
+        raise ValueError("encoding must be a permutation of the qubits")
     for l in range(layers):
         for q in range(n):
-            gates.append(Gate("ry", (q,), "data", l * n + q))
-        pairs = [(q, q + 1) for q in range(n - 1)]
-        if entangler == "ring" and n > 2:
-            pairs.append((n - 1, 0))
+            gates.append(Gate("ry", (q,), "data", l * n + enc[q]))
+        pairs = entangling_pairs(n, entangler)
         for (q, r) in pairs:
             gates.append(Gate("zz", (q, r), "fixed", value=np.pi / 2))
         ent.append(len(gates) - 1)
@@ -153,15 +177,17 @@ class NoiseModel:
     p_idle: float = 0.0
     global_p: float = 0.0
 
-    def scaled(self, gate: float, spam: float = 1.0) -> "NoiseModel":
-        """Gate and idling faults multiplied by ``gate``; preparation and readout faults by ``spam``.
+    def scaled(self, gate: float, spam: float = 1.0, memory: float | None = None) -> "NoiseModel":
+        """Gate faults multiplied by ``gate``, idling faults by ``memory`` (default: ``gate``), and
+        preparation and readout faults by ``spam``.
 
-        This mirrors the scale factors of the emulator (``p1_scale``, ``p2_scale``,
-        ``memory_scale`` on one side, ``meas_scale`` and ``init_scale`` on the other).
+        This mirrors the scale factors of the emulator (``p1_scale`` and ``p2_scale``,
+        ``memory_scale``, and ``meas_scale`` and ``init_scale``).
         """
         c = lambda v, s, top: float(min(max(v * s, 0.0), top))
+        memory = gate if memory is None else memory
         return replace(self, p1=c(self.p1, gate, 0.75), p2=c(self.p2, gate, 0.9375),
-                       p_idle=c(self.p_idle, gate, 0.5), p_meas0=c(self.p_meas0, spam, 0.5),
+                       p_idle=c(self.p_idle, memory, 0.5), p_meas0=c(self.p_meas0, spam, 0.5),
                        p_meas1=c(self.p_meas1, spam, 0.5), p_init=c(self.p_init, spam, 0.5))
 
     def p2_at(self, angle) -> np.ndarray:

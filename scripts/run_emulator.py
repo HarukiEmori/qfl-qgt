@@ -39,7 +39,7 @@ import os
 import sys
 import threading
 import time
-from dataclasses import asdict, replace
+from dataclasses import replace
 
 import numpy as np
 
@@ -48,7 +48,7 @@ sys.path.insert(0, ROOT)
 
 from qfedqgt import provenance                                              # noqa: E402
 from qfedqgt import scenarios as S                                          # noqa: E402
-from qfedqgt.experiment import build, make_methods                          # noqa: E402
+from qfedqgt.experiment import build, make_methods, scenario_dict           # noqa: E402
 from qfedqgt.federated import LocalExecutor, Request, SharedExecutor, run_dict, run_federated   # noqa: E402
 
 METHODS = ("QFedAvg", "QFedFisher", "QFedQGT")
@@ -156,7 +156,8 @@ def main(argv=None) -> None:
                                      run_name=name, timeout=a.timeout, max_programs_per_job=a.programs_per_job,
                                      segments_schedule=schedule, cached_only=a.cached_only,
                                      stall_timeout=a.stall_timeout if a.stall_timeout > 0 and not a.cached_only else None)
-            device_factory = lambda scale, role, k: DeviceProfile(a.device, scale)               # noqa: E731
+            device_factory = lambda scale, role, k, memory_scaled=True: DeviceProfile(            # noqa: E731
+                a.device, scale, memory_scaled=memory_scaled)
 
     # -- setup of every run
     setups = []
@@ -166,7 +167,11 @@ def main(argv=None) -> None:
         if a.rounds is not None:
             cfg = replace(cfg, rounds=a.rounds)
         lrs = {m: S.learning_rates(sc_name)[m] for m in a.methods}
-        model, clients, theta0, ds, eval_device = build(sc, seed, device_factory=device_factory)
+        factory = device_factory
+        if device_factory is not None and a.backend == "nexus" and not sc.memory_scaled:
+            # devices whose multiplier scales the gate faults only (second design of the demonstration)
+            factory = lambda scale, role, k, _f=device_factory: _f(scale, role, k, memory_scaled=False)   # noqa: E731
+        model, clients, theta0, ds, eval_device = build(sc, seed, device_factory=factory)
         setups.append(dict(scenario=sc_name, seed=seed, sc=sc, cfg=cfg, lrs=lrs, model=model, clients=clients,
                            theta0=theta0, ds=ds, eval_device=eval_device))
     tail = S.tail(a.scenarios[0])
@@ -280,7 +285,7 @@ def main(argv=None) -> None:
                 changes.append((os.path.basename(path), changed_arrays(path, flat)))
             outcomes.append(provenance.write_arrays(path, flat, replay=compare))
             rec.outputs.append(path)
-            row["scenario_definition"] = asdict(s["sc"])
+            row["scenario_definition"] = scenario_dict(s["sc"])
             row["run"] = run_dict(s["cfg"])
             summary["runs"].append(row)
             print(f"{s['scenario']:22s} seed {s['seed']}  " + "  ".join(

@@ -24,15 +24,16 @@ import json
 import os
 import sys
 import time
-from dataclasses import asdict, replace
+from dataclasses import replace
 
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from qfedqgt import provenance                                           # noqa: E402
-from qfedqgt.experiment import build, make_methods                       # noqa: E402
-from qfedqgt.federated import LocalExecutor, RunConfig, run_federated     # noqa: E402
+from qfedqgt.experiment import build, make_methods, scenario_dict        # noqa: E402
+from qfedqgt.federated import (LocalExecutor, RunConfig, SECOND_DESIGN_RUN_FIELDS, run_dict,   # noqa: E402
+                               run_federated)
 from qfedqgt.scenarios import SCENARIOS, learning_rates, run_config      # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -78,7 +79,8 @@ def main(argv=None) -> None:
             else:
                 cache = os.path.join(out_dir, f"nexus-cache-seed{seed}")
                 executor = NexusExecutor(args.project, cache, segments=args.segments, run_name=f"{name}-s{seed}")
-                device_factory = lambda scale, role, k: DeviceProfile(args.device, scale)
+                device_factory = lambda scale, role, k: DeviceProfile(args.device, scale,   # noqa: E731
+                                                                      memory_scaled=sc.memory_scaled)
         model, clients, theta0, ds, eval_device = build(sc, seed, device_factory=device_factory)
         t0 = time.time()
 
@@ -103,7 +105,8 @@ def main(argv=None) -> None:
                 if isinstance(val, np.ndarray):
                     flat[f"{m}/{key}"] = val
         np.savez_compressed(path, **flat)
-        summary = dict(scenario=asdict(sc), run=asdict(replace(cfg, seed=seed)), learning_rates=lrs,
+        summary = dict(scenario=scenario_dict(sc), run=run_dict(replace(cfg, seed=seed), SECOND_DESIGN_RUN_FIELDS),
+                       learning_rates=lrs,
                        backend=args.backend, device=args.device if args.backend == "nexus" else args.backend,
                        seed=seed, usage=usage, seconds=time.time() - t0,
                        n_programs=getattr(executor, "n_programs", None),

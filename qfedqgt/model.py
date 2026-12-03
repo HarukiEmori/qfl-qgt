@@ -27,15 +27,22 @@ class GradientEstimate:
 
 @dataclass
 class VQC:
-    """Classifier whose class scores are ``beta <Z_c>`` on the first ``n_classes`` qubits."""
+    """Classifier whose class scores are ``beta <Z_c>`` on the readout qubits.
+
+    ``readout`` lists the readout qubit of every class; the default is the first ``n_classes`` qubits.
+    """
     template: sim.Template
     n_classes: int
     beta: float = 4.0
+    readout: tuple | None = None
 
     def __post_init__(self):
         if self.n_classes > self.template.n:
             raise ValueError("one readout qubit per class is required")
-        self.obs = sim.z_observables(self.template.n, pairs=False)[:, : self.n_classes]   # (D, C)
+        qubits = list(range(self.n_classes)) if self.readout is None else list(self.readout)
+        if len(qubits) != self.n_classes or len(set(qubits)) != len(qubits) or not all(0 <= q < self.template.n for q in qubits):
+            raise ValueError("readout must list one distinct qubit per class")
+        self.obs = sim.z_observables(self.template.n, pairs=False)[:, qubits]   # (D, C)
 
     # ------------------------------------------------------------------ loss
     def loss_and_dphi(self, phi: np.ndarray, y: np.ndarray):

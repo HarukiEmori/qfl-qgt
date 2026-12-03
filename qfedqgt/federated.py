@@ -16,7 +16,7 @@ from . import sim
 from .model import VQC
 
 __all__ = ["Request", "LocalBackend", "LocalExecutor", "SharedExecutor", "Client", "Method", "RunConfig", "METHODS",
-           "method_spec", "run_dict", "FIRST_REVISION_SCENARIOS",
+           "method_spec", "run_dict", "step_scale", "minibatch_indices", "FIRST_REVISION_SCENARIOS",
            "run_federated", "random_effects_weights", "between_client_variance", "fisher_aggregate",
            "efficiency_ratio"]
 
@@ -235,19 +235,48 @@ class RunConfig:
                                       # Jacobians, and the minibatches of every client
     lagged: bool = True               # weights of round t use the statistics reported up to round t - 1
     smoothing: float = 0.5            # weight of the newest report in the running (log-domain) variances
+    lr_halflife: float = 0.0          # > 0: the step size of round t is lr / (1 + (t - 1) / lr_halflife)
+    balanced: bool = False            # True: a minibatch holds the same number of images of every class
 
 
-SECOND_REVISION_FIELDS = ("metric_fixed", "record_data")
+SECOND_REVISION_FIELDS = ("metric_fixed", "record_data", "lr_halflife", "balanced")
+SECOND_DESIGN_RUN_FIELDS = ("lr_halflife", "balanced")        # added with the second design of the demonstration
 
 
-def run_dict(cfg: RunConfig) -> dict:
+def step_scale(cfg: "RunConfig", r: int) -> float:
+    """Factor of the step sizes of all methods in round ``r`` (1 for a constant step size)."""
+    return 1.0 if cfg.lr_halflife <= 0 else 1.0 / (1.0 + (r - 1) / cfg.lr_halflife)
+
+
+def minibatch_indices(y: np.ndarray, batch: int, balanced: bool, rng: np.random.Generator) -> np.ndarray:
+    """Indices of a minibatch of the local labels ``y``, drawn without replacement.
+
+    With ``balanced`` every class contributes ``batch / n_classes`` images (classes with fewer images
+    contribute all of them, and a remainder is drawn from all remaining images).
+    """
+    size = min(batch, len(y))
+    if not balanced:
+        return rng.choice(len(y), size=size, replace=False)
+    classes = np.unique(y)
+    per = size // len(classes)
+    idx = np.concatenate([rng.choice(np.flatnonzero(y == c), size=min(per, int((y == c).sum())), replace=False)
+                          for c in classes])
+    if len(idx) < size:
+        rest = np.setdiff1d(np.arange(len(y)), idx)
+        idx = np.concatenate([idx, rng.choice(rest, size=size - len(idx), replace=False)])
+    return rng.permutation(idx)
+
+
+def run_dict(cfg: RunConfig, omit=SECOND_REVISION_FIELDS) -> dict:
     """``cfg`` as a dictionary.  Fields added in the second revision are left out while they have their default
-    values, so that the records of the runs of the first revision are reproduced unchanged."""
+    values, so that the records of the runs of the first revision are reproduced unchanged.  With
+    ``omit=SECOND_DESIGN_RUN_FIELDS`` only the fields of the second design are left out (records of
+    ``scripts/run_federated.py``)."""
     from dataclasses import asdict, fields
 
     out = asdict(cfg)
     defaults = {f.name: f.default for f in fields(RunConfig)}
-    for name in SECOND_REVISION_FIELDS:
+    for name in omit:
         if out[name] == defaults[name]:
             del out[name]
     return out
@@ -338,7 +367,7 @@ def _prepare_step(model: VQC, client: Client, st: _ClientState, method: Method, 
                   rng: np.random.Generator) -> list:
     """Requests of one local step: purity (echo) circuits and parameter-shift circuits."""
     t = model.template
-    idx = rng.choice(len(client.y), size=min(cfg.batch, len(client.y)), replace=False)
+    idx = minibatch_indices(client.y, cfg.batch, cfg.balanced, rng)
     Xb, yb = client.X[idx], client.y[idx]
     reqs = [Request(client.device, t, model.gradient_angles(Xb, st.theta), client.shots, tag="grad")]
     if _needs_purity(method):
@@ -349,9 +378,14 @@ def _prepare_step(model: VQC, client: Client, st: _ClientState, method: Method, 
     return reqs
 
 
-def _finish_step(model: VQC, client: Client, st: _ClientState, method: Method, cfg: RunConfig) -> None:
-    """Turn the measured counts into a local update and into the reported statistics."""
+def _finish_step(model: VQC, client: Client, st: _ClientState, method: Method, cfg: RunConfig,
+                 lr_scale: float = 1.0) -> None:
+    """Turn the measured counts into a local update and into the reported statistics.
+
+    ``lr_scale`` multiplies the step size of the method in this round (:func:`step_scale`).
+    """
     t = model.template
+    lr = method.lr * lr_scale
     d, N = t.n_params, t.dim
     Xb, yb, reqs = st.pending["Xb"], st.pending["yb"], st.pending["reqs"]
     B = len(yb)
@@ -391,10 +425,10 @@ def _finish_step(model: VQC, client: Client, st: _ClientState, method: Method, c
     if cfg.record_data:
         st.features, st.jacobian = model.per_sample_jacobian(reqs[0].counts[0], B, client.shots)
     g = gb.mean(axis=0)
-    step = -method.lr * P @ g
+    step = -lr * P @ g
     # within-client variance of the step (shots and minibatch): squared standard error of the mean
     dev = (gb - g) @ P.T
-    st.sigma2 += method.lr ** 2 * float(np.sum(dev ** 2)) / (B * max(B - 1, 1))
+    st.sigma2 += lr ** 2 * float(np.sum(dev ** 2)) / (B * max(B - 1, 1))
     losses = [loss.mean()]
     st.theta = st.theta + step
     st.loss += float(np.mean(losses)) / cfg.local_steps
@@ -510,7 +544,7 @@ def run_federated(model: VQC, clients: list, methods: list, cfg: RunConfig, thet
             executor.run(reqs)
             for m in methods:
                 for k, client in enumerate(clients):
-                    _finish_step(model, client, states[m.name][k], m, cfg)
+                    _finish_step(model, client, states[m.name][k], m, cfg, step_scale(cfg, r))
         for m in methods:
             sts = states[m.name]
             new_theta, w, sigma2, zeta2 = _aggregate(m, theta[m.name], sts, share, shots, t.blocks, cfg, memory[m.name])

@@ -1,7 +1,7 @@
 """Experiment definitions shared by the local simulations and the emulator runs."""
 from __future__ import annotations
 
-from dataclasses import dataclass, asdict, replace
+from dataclasses import dataclass, asdict, fields, replace
 
 import numpy as np
 
@@ -9,7 +9,7 @@ from . import data, sim
 from .federated import Client, LocalBackend, LocalExecutor, Method, RunConfig, method_spec, run_federated
 from .model import VQC
 
-__all__ = ["Scenario", "build", "make_methods", "simulate"]
+__all__ = ["Scenario", "build", "make_methods", "simulate", "scenario_dict"]
 
 
 @dataclass(frozen=True)
@@ -30,10 +30,29 @@ class Scenario:
     eval_scale: float = 1.0               # noise scale of the reference device used for evaluation
     local_scales: tuple | None = None     # noise scales of the local model, if they differ from gate_scales
     init_width: float = 0.5               # initial parameters are uniform in [-init_width, init_width]
+    # fields of the second design of the demonstration (the defaults reproduce the earlier scenarios)
+    readout: tuple | None = None          # readout qubit of every class (None: the first qubits)
+    encoding: tuple | None = None         # input component encoded by every qubit (None: component q on qubit q)
+    entangler: str = "linear"             # pairs and order of the entangling gates (qfedqgt.sim.entangling_pairs)
+    memory_scaled: bool = True            # False: the multiplier of a device scales its gate faults only
 
     @property
     def n_clients(self) -> int:
         return len(self.gate_scales)
+
+
+SECOND_DESIGN_FIELDS = ("readout", "encoding", "entangler", "memory_scaled")
+
+
+def scenario_dict(sc: Scenario) -> dict:
+    """``sc`` as a dictionary.  The fields of the second design are left out while they have their default values,
+    so that the records of the earlier scenarios are reproduced unchanged."""
+    out = asdict(sc)
+    defaults = {f.name: f.default for f in fields(Scenario)}
+    for name in SECOND_DESIGN_FIELDS:
+        if out[name] == defaults[name]:
+            del out[name]
+    return out
 
 
 def build(sc: Scenario, seed: int, base_noise: sim.NoiseModel | None = None, device_factory=None):
@@ -46,8 +65,9 @@ def build(sc: Scenario, seed: int, base_noise: sim.NoiseModel | None = None, dev
     emulator profiles for :class:`qfedqgt.nexus.NexusExecutor`.
     """
     base = base_noise or sim.NoiseModel.reimei()
-    t = sim.layered_ansatz(sc.n_qubits, sc.layers)
-    model = VQC(t, len(sc.classes), beta=sc.beta)
+    t = sim.layered_ansatz(sc.n_qubits, sc.layers, sc.entangler, sc.encoding)
+    model = VQC(t, len(sc.classes), beta=sc.beta, readout=sc.readout)
+    memory = None if sc.memory_scaled else 1.0     # multiplier of the idling faults (None: that of the gates)
     ds = data.load_mnist(sc.classes, t.n_data, sc.n_train_per_class, sc.n_test_per_class,
                          angle_scale=sc.angle_scale, seed=seed)
     parts = data.partition(ds.y_train, sc.n_clients, sc.n_per_client, sc.alpha, seed=seed)
@@ -55,13 +75,13 @@ def build(sc: Scenario, seed: int, base_noise: sim.NoiseModel | None = None, dev
     local = sc.local_scales or sc.gate_scales
     for k, idx in enumerate(parts):
         if device_factory is None:
-            device = LocalBackend(base.scaled(local[k]), seed=10_000 * (seed + 1) + k)
+            device = LocalBackend(base.scaled(local[k], memory=memory), seed=10_000 * (seed + 1) + k)
         else:
             device = device_factory(sc.gate_scales[k], "client", k)
         clients.append(Client(ds.X_train[idx], ds.y_train[idx], device, sc.shots[k], name=f"client{k}"))
     theta0 = np.random.default_rng(1000 + seed).uniform(-sc.init_width, sc.init_width, size=t.n_params)
     if device_factory is None:
-        eval_device = LocalBackend(base.scaled(sc.eval_scale), seed=777 + seed)
+        eval_device = LocalBackend(base.scaled(sc.eval_scale, memory=memory), seed=777 + seed)
     else:
         eval_device = device_factory(sc.eval_scale, "eval", -1)
     return model, clients, theta0, ds, eval_device
