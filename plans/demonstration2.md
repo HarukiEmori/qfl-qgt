@@ -28,8 +28,8 @@ Three observations led to the revision.
    0.700, 0.717 and 0.797 for that design after 10 rounds (`results/demonstration-local-summary.json`),
    and in its design studies the accuracy of QFedQGT stayed between 0.797 and 0.836 for 8, 16 or 64 shots per circuit
    and 10 or 15 rounds (`results/demonstration-design.json`, `results/demonstration-rounds.json`).
-3. The instruction for the revision asks for a demonstration in which the proposed method reaches an accuracy
-   of at least 0.9, confirmed in the local model before the campaign.
+3. A design was required in which the proposed method reaches an accuracy of at least 0.9 in the local model
+   before the campaign, so that the methods are compared as trained models.
 
 ## Method under test
 
@@ -137,10 +137,11 @@ The noisy devices of this design therefore keep the probability of a spontaneous
 | 16 / 16 | 0.943 | 0.918 | 0.949 | +0.6 +- 0.7 | +3.1 +- 1.5 |
 
    For the shot numbers of the demonstration QFedQGT is more accurate than both variants.  For equal shot numbers
-   the natural gradient without the calibration reaches the accuracy of QFedQGT within the standard error: in a
-   federation whose clients differ only in the noise of their devices, the gain over QFedAvg and QFedFisher comes
-   from the natural gradient, and the calibration and the precision weights matter when the precision of the
-   clients differs.
+   (16 and 16) the natural gradient without the calibration reaches the accuracy of QFedQGT within the standard
+   error, and the gain over QFedAvg and QFedFisher then comes from the natural gradient; the precision weights
+   add to it when the shot numbers of the clients differ.  No variant isolates the calibration: with the data
+   shares it lowers the accuracy (`QFedQGT-data`), and the test of the calibration is the size of the update
+   (question 2).
 5. Step sizes: selected for every method on the tuning seeds from grids of seven values with the ratio sqrt(2)
    (`scripts/run_campaign.py tune` and `select`, `results/tuning/`).  Final accuracy (reference device, all
    test images) on the tuning seeds:
@@ -279,3 +280,21 @@ are not used.
 
 The description of the device at the time of the campaign is stored by
 `scripts/nexus_device_info.py` in `results/demonstration2-reimei-E/device-info.json`.
+
+## Changes of this file after the first job
+
+The design, the step sizes, the seeds, the analysis and the predictions above are unchanged.  The commit
+`0ec7fc7` holds the file as it was when the first job of this design was submitted.
+
+- 2026-12-02, while the pre-check run was queued: the wording of item 3 of "Why there is a second design" and
+  the reading of the variants table in item 4 of "How the design was chosen" were made more precise.  The former
+  text of item 4 said that the calibration and the precision weights matter when the precision of the clients
+  differs; no variant isolates the calibration.
+- 2026-12-02: `results/geometry/device_geometry-demonstration2.json` was recomputed with 200 training
+  images (`scripts/device_geometry.py --scenario demonstration2 --inputs 200`).  The 12 images of the
+  first version had untypical encoding angles on one readout qubit, and the echo estimate of `alpha_k` depends on
+  these angles.  With 200 images the values quoted in "Observations of the design study" at the
+  multiplier 300 are: Bures metric alone 1.60 times the noiseless direction, multiplied by
+  `R_k / R` 0.77 times; `R_k / R` = 0.482 against `kappa_k / alpha_k` = 0.771; the echo
+  estimate of `alpha_k` (0.344) lies 4 percent below the attenuation of the Jacobian (0.359) and
+  7 percent below that of the features (0.369).

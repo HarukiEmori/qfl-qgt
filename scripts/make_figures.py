@@ -290,7 +290,7 @@ def demonstration(name: str = "demonstration-reimei-E", out: str | None = None) 
     ax = axes[1]
     # (b) size of the update of a client in units of the update of the noiseless circuit: the value one (dotted
     # line) is the target; below it the client moves too little, above it too far
-    rules = (("plain", "Plain\ngradient"), ("bures", "Bures metric\nalone"), ("both", "Both parts\n(QFedQGT)"))
+    rules = (("plain", "Plain\ngradient"), ("bures", "Estimated Bures\nmetric alone"), ("both", "Update of\nQFedQGT"))
     width = 0.36
     top = 0.0
     for j, (g, color, label) in enumerate((("reference", "#7f7f7f", "Reference clients"), ("noisy", "#d62728", "Noisy clients"))):
@@ -308,7 +308,7 @@ def demonstration(name: str = "demonstration-reimei-E", out: str | None = None) 
     ax.set_xlim(-0.55, 2.55)
     ax.set_xticks(np.arange(3)); ax.set_xticklabels([lab for _, lab in rules])
     ax.set_ylabel("Size of the update\n(noiseless update = 1)")
-    ymax = max(1.55 * top, 1.9)
+    ymax = max(1.7 * top, 1.9)
     ax.set_ylim(0, ymax)                                              # room for the legend above the bars
     # reading guide in the right margin: the dotted line is the target
     side = ax.get_yaxis_transform()                                   # x in axes fraction, y in data units
@@ -317,8 +317,8 @@ def demonstration(name: str = "demonstration-reimei-E", out: str | None = None) 
             color="0.35", rotation=90, clip_on=False)
     ax.text(1.06, 0.9, "$\\leftarrow$ too short", transform=side, ha="center", va="top", fontsize=7, style="italic",
             color="0.35", rotation=90, clip_on=False)
-    ax.legend(loc="upper left", frameon=False, ncol=2, columnspacing=0.8, handlelength=1.2)
-    ax.text(0.98, 0.83, "(b)", transform=ax.transAxes, va="top", ha="right")
+    ax.legend(loc="upper left", frameon=False, ncol=1, handlelength=1.2, borderaxespad=0.3)
+    ax.text(0.98, 0.95, "(b)", transform=ax.transAxes, va="top", ha="right")
     fig.tight_layout(rect=(0, 0, 0.97, 1))
     out = out or (name.replace("-reimei-E", "") + ".pdf")
     fig.savefig(os.path.join(FIG, out), metadata=PDF_METADATA)

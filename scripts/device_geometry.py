@@ -17,8 +17,13 @@ the purity.
 
     python scripts/device_geometry.py            # writes results/geometry/device_geometry.json
     python scripts/device_geometry.py --check    # compares with the stored result
-    python scripts/device_geometry.py --scenario demonstration2    # circuit, readout qubits and noise of that scenario;
-                                                                   # writes results/geometry/device_geometry-demonstration2.json
+    python scripts/device_geometry.py --scenario demonstration2 --inputs 200
+                                                 # circuit, readout qubits and noise of that scenario, 200 training images;
+                                                 # writes results/geometry/device_geometry-demonstration2.json
+
+The echo estimate of the attenuation depends on the encoding angles of the readout qubits, so that a table for a
+scenario should average over enough inputs (``--inputs``); ``alpha`` is the attenuation of the Jacobian of the
+features and ``alpha_features`` that of the features themselves.
 """
 from __future__ import annotations
 
@@ -74,6 +79,7 @@ def evaluate(n_qubits: int = 4, layers: int = 1, n_inputs: int = 12, n_thetas: i
         acc = {k: [] for k in ("echo", "polarization", "purity", "kappa", "kappa_res", "kappachi", "curv_res", "alpha",
                                "alpha_res", "R", "R0", "cos_plain", "cos_noiseless_metric", "cos_bures")}
         raw = {k: [] for k in ("plain", "bures_exact", "noiseless_metric", "ref_plain", "ref_nat")}
+        feat = dict(noisy=[], exact=[])                                # features of the unshifted circuits
         for th in thetas:
             A = t.angles(X, th)
             Q0 = sim.pure_qgt(t, A)                                    # (C, d, d)
@@ -81,6 +87,8 @@ def evaluate(n_qubits: int = 4, layers: int = 1, n_inputs: int = 12, n_thetas: i
             pe = sim.probabilities(sim.density(e, e.angles(X, th), noise), noise, t.n)
             echo = pe[:, 0]
             acc["echo"] += list(echo)
+            feat["exact"].append((np.abs(sim.statevector(t, A)) ** 2) @ obs)
+            feat["noisy"].append(sim.probabilities(sim.density(t, A, noise), noise, t.n) @ obs)
             acc["polarization"] += list((pe @ obs).mean(axis=1))          # mean <Z_c> of the measured qubits after the echo
             acc["purity"] += list(np.real(np.einsum("cab,cba->c", rho, rho)))
             S = sim.shifted_angles(t, A).reshape(len(X) * d * 2, -1)
@@ -116,6 +124,8 @@ def evaluate(n_qubits: int = 4, layers: int = 1, n_inputs: int = 12, n_thetas: i
             row[k] = float(np.mean(v))
         slope = lambda x, r: float(np.sum(np.array(raw[x]) * np.array(raw[r])) / np.sum(np.array(raw[r]) ** 2))
         row["R_ratio"] = row["R"] / row["R0"]                        # attenuation of the incompatibility ratio (direct)
+        fn, fe = np.concatenate(feat["noisy"]), np.concatenate(feat["exact"])
+        row["alpha_features"] = float(np.mean((fn * fe).sum(axis=0) / (fe ** 2).sum(axis=0)))   # mean over the readout qubits
         # estimates of the client from its echo circuit
         p_hat = float(geo.depolarizing_from_purity(row["echo"], N))
         row["p_hat"] = p_hat
@@ -154,15 +164,22 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true", help="compare with the stored result instead of writing it")
     ap.add_argument("--scenario", default=None, help="scenario whose circuit, readout qubits and noise are used")
+    ap.add_argument("--inputs", type=int, default=None, help="number of training images (default: 12, or that of the stored result with --check)")
+    ap.add_argument("--thetas", type=int, default=None, help="number of parameter vectors (default: 3, or that of the stored result with --check)")
     a = ap.parse_args(argv)
-    res = evaluate() if a.scenario is None else evaluate(scenario=a.scenario, scales=SCALES2)
-    show(res)
     path = os.path.join(ROOT, "results", "geometry",
                         "device_geometry.json" if a.scenario is None else f"device_geometry-{a.scenario}.json")
+    stored = None
     if a.check:
         with open(path) as f:
             stored = json.load(f)
-        dev = max(abs(x[k] - y[k]) for x, y in zip(res["rows"], stored["rows"]) for k in x)
+    n_inputs = a.inputs or (stored["n_inputs"] if stored else 12)
+    n_thetas = a.thetas or (stored["n_thetas"] if stored else 3)
+    kw = dict(n_inputs=n_inputs, n_thetas=n_thetas)
+    res = evaluate(**kw) if a.scenario is None else evaluate(scenario=a.scenario, scales=SCALES2, **kw)
+    show(res)
+    if a.check:
+        dev = max(abs(x[k] - y[k]) for x, y in zip(res["rows"], stored["rows"]) for k in y)
         print(f"largest deviation from the stored result: {dev:.2e}")
         sys.exit(0 if dev < 1e-8 else 1)
     os.makedirs(os.path.dirname(path), exist_ok=True)

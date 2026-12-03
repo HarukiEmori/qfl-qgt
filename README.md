@@ -65,7 +65,7 @@ python scripts/demonstration_summary.py --name demonstration2-local            #
 python scripts/run_campaign.py main --scenarios demonstration2                 # the three methods and four variants (local model)
 python scripts/demonstration2_design.py                                        # design study: numbers of shots and of rounds
 python scripts/demonstration2_design.py --variants                             # variants for unequal and for equal shot numbers
-python scripts/device_geometry.py --scenario demonstration2                    # client geometry under gate-level noise
+python scripts/device_geometry.py --scenario demonstration2 --inputs 200       # client geometry under gate-level noise
 python scripts/capacity_check.py demonstration2                                # accuracy of the noiseless circuit with exact gradients
 # on the emulator (requires an account with access to reimei-E and `qnx login`)
 PYTHON=python scripts/emulator_campaign_after_precheck.sh demonstration2-smoke demonstration2-reimei-E \
