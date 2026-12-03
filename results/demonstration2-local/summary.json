@@ -1,0 +1,1281 @@
+{
+ "name": "demonstration2-local",
+ "backend": "local",
+ "device": "local",
+ "tail": 5,
+ "methods": [
+  "QFedAvg",
+  "QFedFisher",
+  "QFedQGT"
+ ],
+ "runs": [
+  {
+   "scenario": "demonstration2",
+   "seed": 0,
+   "learning_rates": {
+    "QFedAvg": 1.0,
+    "QFedFisher": 0.35,
+    "QFedQGT": 0.1
+   },
+   "final": {
+    "QFedAvg": {
+     "accuracy_device": 0.9199999999999999,
+     "accuracy_noiseless": 0.9339999999999999,
+     "loss_noiseless": 0.6254364654855469
+    },
+    "QFedFisher": {
+     "accuracy_device": 0.95,
+     "accuracy_noiseless": 0.9359999999999999,
+     "loss_noiseless": 0.659020671373455
+    },
+    "QFedQGT": {
+     "accuracy_device": 0.9400000000000001,
+     "accuracy_noiseless": 0.954,
+     "loss_noiseless": 0.6120911025005171
+    }
+   },
+   "scenario_definition": {
+    "name": "demonstration2",
+    "classes": [
+     0,
+     1
+    ],
+    "n_qubits": 4,
+    "layers": 1,
+    "beta": 2.0,
+    "angle_scale": 0.5,
+    "n_train_per_class": 400,
+    "n_test_per_class": 100,
+    "n_per_client": 40,
+    "alpha": null,
+    "gate_scales": [
+     1.0,
+     1.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0
+    ],
+    "shots": [
+     64,
+     64,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "eval_scale": 1.0,
+    "local_scales": [
+     1.0,
+     1.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0
+    ],
+    "init_width": 0.5,
+    "readout": [
+     1,
+     2
+    ],
+    "encoding": [
+     2,
+     0,
+     1,
+     3
+    ],
+    "entangler": "center",
+    "memory_scaled": false,
+    "loss": "square",
+    "emission_fixed": true
+   },
+   "run": {
+    "rounds": 20,
+    "batch": 8,
+    "local_steps": 1,
+    "echo_shots": 20,
+    "server_lr": 1.0,
+    "fisher_delta": 0.01,
+    "p_max": 0.9,
+    "eval_shots": 400,
+    "eval_every": 1,
+    "seed": 0,
+    "metric_inputs": 8,
+    "metric_fixed": true,
+    "record_data": true,
+    "lagged": true,
+    "smoothing": 0.5,
+    "balanced": true
+   }
+  },
+  {
+   "scenario": "demonstration2",
+   "seed": 1,
+   "learning_rates": {
+    "QFedAvg": 1.0,
+    "QFedFisher": 0.35,
+    "QFedQGT": 0.1
+   },
+   "final": {
+    "QFedAvg": {
+     "accuracy_device": 0.78,
+     "accuracy_noiseless": 0.771,
+     "loss_noiseless": 0.8894381230166186
+    },
+    "QFedFisher": {
+     "accuracy_device": 0.79,
+     "accuracy_noiseless": 0.8089999999999999,
+     "loss_noiseless": 0.7556598636344405
+    },
+    "QFedQGT": {
+     "accuracy_device": 0.97,
+     "accuracy_noiseless": 0.984,
+     "loss_noiseless": 0.6006015904964579
+    }
+   },
+   "scenario_definition": {
+    "name": "demonstration2",
+    "classes": [
+     0,
+     1
+    ],
+    "n_qubits": 4,
+    "layers": 1,
+    "beta": 2.0,
+    "angle_scale": 0.5,
+    "n_train_per_class": 400,
+    "n_test_per_class": 100,
+    "n_per_client": 40,
+    "alpha": null,
+    "gate_scales": [
+     1.0,
+     1.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0
+    ],
+    "shots": [
+     64,
+     64,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "eval_scale": 1.0,
+    "local_scales": [
+     1.0,
+     1.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0
+    ],
+    "init_width": 0.5,
+    "readout": [
+     1,
+     2
+    ],
+    "encoding": [
+     2,
+     0,
+     1,
+     3
+    ],
+    "entangler": "center",
+    "memory_scaled": false,
+    "loss": "square",
+    "emission_fixed": true
+   },
+   "run": {
+    "rounds": 20,
+    "batch": 8,
+    "local_steps": 1,
+    "echo_shots": 20,
+    "server_lr": 1.0,
+    "fisher_delta": 0.01,
+    "p_max": 0.9,
+    "eval_shots": 400,
+    "eval_every": 1,
+    "seed": 1,
+    "metric_inputs": 8,
+    "metric_fixed": true,
+    "record_data": true,
+    "lagged": true,
+    "smoothing": 0.5,
+    "balanced": true
+   }
+  },
+  {
+   "scenario": "demonstration2",
+   "seed": 2,
+   "learning_rates": {
+    "QFedAvg": 1.0,
+    "QFedFisher": 0.35,
+    "QFedQGT": 0.1
+   },
+   "final": {
+    "QFedAvg": {
+     "accuracy_device": 0.89,
+     "accuracy_noiseless": 0.89,
+     "loss_noiseless": 0.7150688764920059
+    },
+    "QFedFisher": {
+     "accuracy_device": 0.72,
+     "accuracy_noiseless": 0.746,
+     "loss_noiseless": 0.9747098830349554
+    },
+    "QFedQGT": {
+     "accuracy_device": 0.8799999999999999,
+     "accuracy_noiseless": 0.9040000000000001,
+     "loss_noiseless": 0.6671706767021894
+    }
+   },
+   "scenario_definition": {
+    "name": "demonstration2",
+    "classes": [
+     0,
+     1
+    ],
+    "n_qubits": 4,
+    "layers": 1,
+    "beta": 2.0,
+    "angle_scale": 0.5,
+    "n_train_per_class": 400,
+    "n_test_per_class": 100,
+    "n_per_client": 40,
+    "alpha": null,
+    "gate_scales": [
+     1.0,
+     1.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0
+    ],
+    "shots": [
+     64,
+     64,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "eval_scale": 1.0,
+    "local_scales": [
+     1.0,
+     1.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0
+    ],
+    "init_width": 0.5,
+    "readout": [
+     1,
+     2
+    ],
+    "encoding": [
+     2,
+     0,
+     1,
+     3
+    ],
+    "entangler": "center",
+    "memory_scaled": false,
+    "loss": "square",
+    "emission_fixed": true
+   },
+   "run": {
+    "rounds": 20,
+    "batch": 8,
+    "local_steps": 1,
+    "echo_shots": 20,
+    "server_lr": 1.0,
+    "fisher_delta": 0.01,
+    "p_max": 0.9,
+    "eval_shots": 400,
+    "eval_every": 1,
+    "seed": 2,
+    "metric_inputs": 8,
+    "metric_fixed": true,
+    "record_data": true,
+    "lagged": true,
+    "smoothing": 0.5,
+    "balanced": true
+   }
+  },
+  {
+   "scenario": "demonstration2",
+   "seed": 3,
+   "learning_rates": {
+    "QFedAvg": 1.0,
+    "QFedFisher": 0.35,
+    "QFedQGT": 0.1
+   },
+   "final": {
+    "QFedAvg": {
+     "accuracy_device": 0.7899999999999998,
+     "accuracy_noiseless": 0.779,
+     "loss_noiseless": 0.9117866526142822
+    },
+    "QFedFisher": {
+     "accuracy_device": 0.73,
+     "accuracy_noiseless": 0.7390000000000001,
+     "loss_noiseless": 0.9188030842757728
+    },
+    "QFedQGT": {
+     "accuracy_device": 0.96,
+     "accuracy_noiseless": 0.9800000000000001,
+     "loss_noiseless": 0.5947826430097913
+    }
+   },
+   "scenario_definition": {
+    "name": "demonstration2",
+    "classes": [
+     0,
+     1
+    ],
+    "n_qubits": 4,
+    "layers": 1,
+    "beta": 2.0,
+    "angle_scale": 0.5,
+    "n_train_per_class": 400,
+    "n_test_per_class": 100,
+    "n_per_client": 40,
+    "alpha": null,
+    "gate_scales": [
+     1.0,
+     1.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0
+    ],
+    "shots": [
+     64,
+     64,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "eval_scale": 1.0,
+    "local_scales": [
+     1.0,
+     1.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0
+    ],
+    "init_width": 0.5,
+    "readout": [
+     1,
+     2
+    ],
+    "encoding": [
+     2,
+     0,
+     1,
+     3
+    ],
+    "entangler": "center",
+    "memory_scaled": false,
+    "loss": "square",
+    "emission_fixed": true
+   },
+   "run": {
+    "rounds": 20,
+    "batch": 8,
+    "local_steps": 1,
+    "echo_shots": 20,
+    "server_lr": 1.0,
+    "fisher_delta": 0.01,
+    "p_max": 0.9,
+    "eval_shots": 400,
+    "eval_every": 1,
+    "seed": 3,
+    "metric_inputs": 8,
+    "metric_fixed": true,
+    "record_data": true,
+    "lagged": true,
+    "smoothing": 0.5,
+    "balanced": true
+   }
+  },
+  {
+   "scenario": "demonstration2",
+   "seed": 4,
+   "learning_rates": {
+    "QFedAvg": 1.0,
+    "QFedFisher": 0.35,
+    "QFedQGT": 0.1
+   },
+   "final": {
+    "QFedAvg": {
+     "accuracy_device": 0.9399999999999998,
+     "accuracy_noiseless": 0.9719999999999999,
+     "loss_noiseless": 0.6107302690164725
+    },
+    "QFedFisher": {
+     "accuracy_device": 0.78,
+     "accuracy_noiseless": 0.807,
+     "loss_noiseless": 0.8768110392042893
+    },
+    "QFedQGT": {
+     "accuracy_device": 0.9400000000000001,
+     "accuracy_noiseless": 0.95,
+     "loss_noiseless": 0.6203256403206845
+    }
+   },
+   "scenario_definition": {
+    "name": "demonstration2",
+    "classes": [
+     0,
+     1
+    ],
+    "n_qubits": 4,
+    "layers": 1,
+    "beta": 2.0,
+    "angle_scale": 0.5,
+    "n_train_per_class": 400,
+    "n_test_per_class": 100,
+    "n_per_client": 40,
+    "alpha": null,
+    "gate_scales": [
+     1.0,
+     1.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0
+    ],
+    "shots": [
+     64,
+     64,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "eval_scale": 1.0,
+    "local_scales": [
+     1.0,
+     1.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0
+    ],
+    "init_width": 0.5,
+    "readout": [
+     1,
+     2
+    ],
+    "encoding": [
+     2,
+     0,
+     1,
+     3
+    ],
+    "entangler": "center",
+    "memory_scaled": false,
+    "loss": "square",
+    "emission_fixed": true
+   },
+   "run": {
+    "rounds": 20,
+    "batch": 8,
+    "local_steps": 1,
+    "echo_shots": 20,
+    "server_lr": 1.0,
+    "fisher_delta": 0.01,
+    "p_max": 0.9,
+    "eval_shots": 400,
+    "eval_every": 1,
+    "seed": 4,
+    "metric_inputs": 8,
+    "metric_fixed": true,
+    "record_data": true,
+    "lagged": true,
+    "smoothing": 0.5,
+    "balanced": true
+   }
+  },
+  {
+   "scenario": "demonstration2",
+   "seed": 5,
+   "learning_rates": {
+    "QFedAvg": 1.0,
+    "QFedFisher": 0.35,
+    "QFedQGT": 0.1
+   },
+   "final": {
+    "QFedAvg": {
+     "accuracy_device": 0.8799999999999999,
+     "accuracy_noiseless": 0.858,
+     "loss_noiseless": 0.7314825712875986
+    },
+    "QFedFisher": {
+     "accuracy_device": 0.96,
+     "accuracy_noiseless": 0.945,
+     "loss_noiseless": 0.6247691383852066
+    },
+    "QFedQGT": {
+     "accuracy_device": 0.99,
+     "accuracy_noiseless": 0.9890000000000001,
+     "loss_noiseless": 0.6027311945640285
+    }
+   },
+   "scenario_definition": {
+    "name": "demonstration2",
+    "classes": [
+     0,
+     1
+    ],
+    "n_qubits": 4,
+    "layers": 1,
+    "beta": 2.0,
+    "angle_scale": 0.5,
+    "n_train_per_class": 400,
+    "n_test_per_class": 100,
+    "n_per_client": 40,
+    "alpha": null,
+    "gate_scales": [
+     1.0,
+     1.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0
+    ],
+    "shots": [
+     64,
+     64,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "eval_scale": 1.0,
+    "local_scales": [
+     1.0,
+     1.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0
+    ],
+    "init_width": 0.5,
+    "readout": [
+     1,
+     2
+    ],
+    "encoding": [
+     2,
+     0,
+     1,
+     3
+    ],
+    "entangler": "center",
+    "memory_scaled": false,
+    "loss": "square",
+    "emission_fixed": true
+   },
+   "run": {
+    "rounds": 20,
+    "batch": 8,
+    "local_steps": 1,
+    "echo_shots": 20,
+    "server_lr": 1.0,
+    "fisher_delta": 0.01,
+    "p_max": 0.9,
+    "eval_shots": 400,
+    "eval_every": 1,
+    "seed": 5,
+    "metric_inputs": 8,
+    "metric_fixed": true,
+    "record_data": true,
+    "lagged": true,
+    "smoothing": 0.5,
+    "balanced": true
+   }
+  },
+  {
+   "scenario": "demonstration2",
+   "seed": 6,
+   "learning_rates": {
+    "QFedAvg": 1.0,
+    "QFedFisher": 0.35,
+    "QFedQGT": 0.1
+   },
+   "final": {
+    "QFedAvg": {
+     "accuracy_device": 0.8200000000000001,
+     "accuracy_noiseless": 0.865,
+     "loss_noiseless": 0.7162503864884174
+    },
+    "QFedFisher": {
+     "accuracy_device": 0.7400000000000001,
+     "accuracy_noiseless": 0.752,
+     "loss_noiseless": 0.9315277509663611
+    },
+    "QFedQGT": {
+     "accuracy_device": 0.9,
+     "accuracy_noiseless": 0.9469999999999998,
+     "loss_noiseless": 0.6145631534365673
+    }
+   },
+   "scenario_definition": {
+    "name": "demonstration2",
+    "classes": [
+     0,
+     1
+    ],
+    "n_qubits": 4,
+    "layers": 1,
+    "beta": 2.0,
+    "angle_scale": 0.5,
+    "n_train_per_class": 400,
+    "n_test_per_class": 100,
+    "n_per_client": 40,
+    "alpha": null,
+    "gate_scales": [
+     1.0,
+     1.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0
+    ],
+    "shots": [
+     64,
+     64,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "eval_scale": 1.0,
+    "local_scales": [
+     1.0,
+     1.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0
+    ],
+    "init_width": 0.5,
+    "readout": [
+     1,
+     2
+    ],
+    "encoding": [
+     2,
+     0,
+     1,
+     3
+    ],
+    "entangler": "center",
+    "memory_scaled": false,
+    "loss": "square",
+    "emission_fixed": true
+   },
+   "run": {
+    "rounds": 20,
+    "batch": 8,
+    "local_steps": 1,
+    "echo_shots": 20,
+    "server_lr": 1.0,
+    "fisher_delta": 0.01,
+    "p_max": 0.9,
+    "eval_shots": 400,
+    "eval_every": 1,
+    "seed": 6,
+    "metric_inputs": 8,
+    "metric_fixed": true,
+    "record_data": true,
+    "lagged": true,
+    "smoothing": 0.5,
+    "balanced": true
+   }
+  },
+  {
+   "scenario": "demonstration2",
+   "seed": 7,
+   "learning_rates": {
+    "QFedAvg": 1.0,
+    "QFedFisher": 0.35,
+    "QFedQGT": 0.1
+   },
+   "final": {
+    "QFedAvg": {
+     "accuracy_device": 0.8400000000000001,
+     "accuracy_noiseless": 0.885,
+     "loss_noiseless": 0.7381163827846223
+    },
+    "QFedFisher": {
+     "accuracy_device": 0.8099999999999999,
+     "accuracy_noiseless": 0.833,
+     "loss_noiseless": 0.8232609829045513
+    },
+    "QFedQGT": {
+     "accuracy_device": 0.9400000000000001,
+     "accuracy_noiseless": 0.9810000000000001,
+     "loss_noiseless": 0.6095071829986245
+    }
+   },
+   "scenario_definition": {
+    "name": "demonstration2",
+    "classes": [
+     0,
+     1
+    ],
+    "n_qubits": 4,
+    "layers": 1,
+    "beta": 2.0,
+    "angle_scale": 0.5,
+    "n_train_per_class": 400,
+    "n_test_per_class": 100,
+    "n_per_client": 40,
+    "alpha": null,
+    "gate_scales": [
+     1.0,
+     1.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0
+    ],
+    "shots": [
+     64,
+     64,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "eval_scale": 1.0,
+    "local_scales": [
+     1.0,
+     1.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0
+    ],
+    "init_width": 0.5,
+    "readout": [
+     1,
+     2
+    ],
+    "encoding": [
+     2,
+     0,
+     1,
+     3
+    ],
+    "entangler": "center",
+    "memory_scaled": false,
+    "loss": "square",
+    "emission_fixed": true
+   },
+   "run": {
+    "rounds": 20,
+    "batch": 8,
+    "local_steps": 1,
+    "echo_shots": 20,
+    "server_lr": 1.0,
+    "fisher_delta": 0.01,
+    "p_max": 0.9,
+    "eval_shots": 400,
+    "eval_every": 1,
+    "seed": 7,
+    "metric_inputs": 8,
+    "metric_fixed": true,
+    "record_data": true,
+    "lagged": true,
+    "smoothing": 0.5,
+    "balanced": true
+   }
+  },
+  {
+   "scenario": "demonstration2",
+   "seed": 8,
+   "learning_rates": {
+    "QFedAvg": 1.0,
+    "QFedFisher": 0.35,
+    "QFedQGT": 0.1
+   },
+   "final": {
+    "QFedAvg": {
+     "accuracy_device": 0.89,
+     "accuracy_noiseless": 0.866,
+     "loss_noiseless": 0.7258488918597626
+    },
+    "QFedFisher": {
+     "accuracy_device": 0.95,
+     "accuracy_noiseless": 0.9550000000000001,
+     "loss_noiseless": 0.6571041892235843
+    },
+    "QFedQGT": {
+     "accuracy_device": 0.96,
+     "accuracy_noiseless": 0.951,
+     "loss_noiseless": 0.6329839163785375
+    }
+   },
+   "scenario_definition": {
+    "name": "demonstration2",
+    "classes": [
+     0,
+     1
+    ],
+    "n_qubits": 4,
+    "layers": 1,
+    "beta": 2.0,
+    "angle_scale": 0.5,
+    "n_train_per_class": 400,
+    "n_test_per_class": 100,
+    "n_per_client": 40,
+    "alpha": null,
+    "gate_scales": [
+     1.0,
+     1.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0
+    ],
+    "shots": [
+     64,
+     64,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "eval_scale": 1.0,
+    "local_scales": [
+     1.0,
+     1.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0
+    ],
+    "init_width": 0.5,
+    "readout": [
+     1,
+     2
+    ],
+    "encoding": [
+     2,
+     0,
+     1,
+     3
+    ],
+    "entangler": "center",
+    "memory_scaled": false,
+    "loss": "square",
+    "emission_fixed": true
+   },
+   "run": {
+    "rounds": 20,
+    "batch": 8,
+    "local_steps": 1,
+    "echo_shots": 20,
+    "server_lr": 1.0,
+    "fisher_delta": 0.01,
+    "p_max": 0.9,
+    "eval_shots": 400,
+    "eval_every": 1,
+    "seed": 8,
+    "metric_inputs": 8,
+    "metric_fixed": true,
+    "record_data": true,
+    "lagged": true,
+    "smoothing": 0.5,
+    "balanced": true
+   }
+  },
+  {
+   "scenario": "demonstration2",
+   "seed": 9,
+   "learning_rates": {
+    "QFedAvg": 1.0,
+    "QFedFisher": 0.35,
+    "QFedQGT": 0.1
+   },
+   "final": {
+    "QFedAvg": {
+     "accuracy_device": 0.95,
+     "accuracy_noiseless": 0.932,
+     "loss_noiseless": 0.7254768824690208
+    },
+    "QFedFisher": {
+     "accuracy_device": 0.9199999999999999,
+     "accuracy_noiseless": 0.9219999999999999,
+     "loss_noiseless": 0.6529392287004919
+    },
+    "QFedQGT": {
+     "accuracy_device": 0.9700000000000001,
+     "accuracy_noiseless": 0.9480000000000001,
+     "loss_noiseless": 0.6395935800242052
+    }
+   },
+   "scenario_definition": {
+    "name": "demonstration2",
+    "classes": [
+     0,
+     1
+    ],
+    "n_qubits": 4,
+    "layers": 1,
+    "beta": 2.0,
+    "angle_scale": 0.5,
+    "n_train_per_class": 400,
+    "n_test_per_class": 100,
+    "n_per_client": 40,
+    "alpha": null,
+    "gate_scales": [
+     1.0,
+     1.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0
+    ],
+    "shots": [
+     64,
+     64,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "eval_scale": 1.0,
+    "local_scales": [
+     1.0,
+     1.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0
+    ],
+    "init_width": 0.5,
+    "readout": [
+     1,
+     2
+    ],
+    "encoding": [
+     2,
+     0,
+     1,
+     3
+    ],
+    "entangler": "center",
+    "memory_scaled": false,
+    "loss": "square",
+    "emission_fixed": true
+   },
+   "run": {
+    "rounds": 20,
+    "batch": 8,
+    "local_steps": 1,
+    "echo_shots": 20,
+    "server_lr": 1.0,
+    "fisher_delta": 0.01,
+    "p_max": 0.9,
+    "eval_shots": 400,
+    "eval_every": 1,
+    "seed": 9,
+    "metric_inputs": 8,
+    "metric_fixed": true,
+    "record_data": true,
+    "lagged": true,
+    "smoothing": 0.5,
+    "balanced": true
+   }
+  },
+  {
+   "scenario": "demonstration2",
+   "seed": 10,
+   "learning_rates": {
+    "QFedAvg": 1.0,
+    "QFedFisher": 0.35,
+    "QFedQGT": 0.1
+   },
+   "final": {
+    "QFedAvg": {
+     "accuracy_device": 0.86,
+     "accuracy_noiseless": 0.8699999999999999,
+     "loss_noiseless": 0.7142069000585132
+    },
+    "QFedFisher": {
+     "accuracy_device": 0.71,
+     "accuracy_noiseless": 0.7140000000000001,
+     "loss_noiseless": 0.9702463243569304
+    },
+    "QFedQGT": {
+     "accuracy_device": 0.96,
+     "accuracy_noiseless": 0.9879999999999999,
+     "loss_noiseless": 0.6033309558801775
+    }
+   },
+   "scenario_definition": {
+    "name": "demonstration2",
+    "classes": [
+     0,
+     1
+    ],
+    "n_qubits": 4,
+    "layers": 1,
+    "beta": 2.0,
+    "angle_scale": 0.5,
+    "n_train_per_class": 400,
+    "n_test_per_class": 100,
+    "n_per_client": 40,
+    "alpha": null,
+    "gate_scales": [
+     1.0,
+     1.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0
+    ],
+    "shots": [
+     64,
+     64,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "eval_scale": 1.0,
+    "local_scales": [
+     1.0,
+     1.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0
+    ],
+    "init_width": 0.5,
+    "readout": [
+     1,
+     2
+    ],
+    "encoding": [
+     2,
+     0,
+     1,
+     3
+    ],
+    "entangler": "center",
+    "memory_scaled": false,
+    "loss": "square",
+    "emission_fixed": true
+   },
+   "run": {
+    "rounds": 20,
+    "batch": 8,
+    "local_steps": 1,
+    "echo_shots": 20,
+    "server_lr": 1.0,
+    "fisher_delta": 0.01,
+    "p_max": 0.9,
+    "eval_shots": 400,
+    "eval_every": 1,
+    "seed": 10,
+    "metric_inputs": 8,
+    "metric_fixed": true,
+    "record_data": true,
+    "lagged": true,
+    "smoothing": 0.5,
+    "balanced": true
+   }
+  },
+  {
+   "scenario": "demonstration2",
+   "seed": 11,
+   "learning_rates": {
+    "QFedAvg": 1.0,
+    "QFedFisher": 0.35,
+    "QFedQGT": 0.1
+   },
+   "final": {
+    "QFedAvg": {
+     "accuracy_device": 0.89,
+     "accuracy_noiseless": 0.8940000000000001,
+     "loss_noiseless": 0.7116057325410008
+    },
+    "QFedFisher": {
+     "accuracy_device": 0.65,
+     "accuracy_noiseless": 0.615,
+     "loss_noiseless": 1.1403381220141966
+    },
+    "QFedQGT": {
+     "accuracy_device": 0.96,
+     "accuracy_noiseless": 0.959,
+     "loss_noiseless": 0.599468462428637
+    }
+   },
+   "scenario_definition": {
+    "name": "demonstration2",
+    "classes": [
+     0,
+     1
+    ],
+    "n_qubits": 4,
+    "layers": 1,
+    "beta": 2.0,
+    "angle_scale": 0.5,
+    "n_train_per_class": 400,
+    "n_test_per_class": 100,
+    "n_per_client": 40,
+    "alpha": null,
+    "gate_scales": [
+     1.0,
+     1.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0,
+     400.0
+    ],
+    "shots": [
+     64,
+     64,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ],
+    "eval_scale": 1.0,
+    "local_scales": [
+     1.0,
+     1.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0,
+     300.0
+    ],
+    "init_width": 0.5,
+    "readout": [
+     1,
+     2
+    ],
+    "encoding": [
+     2,
+     0,
+     1,
+     3
+    ],
+    "entangler": "center",
+    "memory_scaled": false,
+    "loss": "square",
+    "emission_fixed": true
+   },
+   "run": {
+    "rounds": 20,
+    "batch": 8,
+    "local_steps": 1,
+    "echo_shots": 20,
+    "server_lr": 1.0,
+    "fisher_delta": 0.01,
+    "p_max": 0.9,
+    "eval_shots": 400,
+    "eval_every": 1,
+    "seed": 11,
+    "metric_inputs": 8,
+    "metric_fixed": true,
+    "record_data": true,
+    "lagged": true,
+    "smoothing": 0.5,
+    "balanced": true
+   }
+  }
+ ],
+ "seconds": 39.01111912727356,
+ "usage": {
+  "n_circuits": 802320,
+  "n_shots": 16631040,
+  "n_programs": null,
+  "cost_formula_hqc": null,
+  "cost_charged_hqc": null
+ }
+}

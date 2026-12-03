@@ -177,22 +177,52 @@ CAMPAIGN_EXPERIMENT.update({**{name: "demonstration" for name in DEMO_CAMPAIGNS}
 
 
 # --------------------------------------------------------------------------- second design of the demonstration
-# The first design above reads out the qubits 0 and 1 of the chain.  On the emulator the noise of a noisy client
-# attenuates the two features by different factors (0.60 and 0.27 at the multiplier 300), because the two qubits take
-# part in different numbers of entangling gates and because the multiplied memory error acts on the idle qubits.
+# The first design above reads out the qubits 0 and 1 of the chain.  On the emulator the noise of its noisy clients
+# attenuated the two features by different factors (0.551 and 0.297; results/demonstration-reimei-E-summary.json).
+# The two qubits take part in different numbers of entangling gates, and that design multiplied the memory error
+# together with the gate faults.
 # The method calibrates the features with one factor, so the second design makes the two features equivalent:
 # the readout qubits are the two central qubits of the chain, the central pair is entangled first, and the
-# multiplier of a noisy device scales its gate faults only.  The two most informative principal components are
-# encoded on the readout qubits.  See plans/demonstration2.md.
-DEMO2_SCALE = 300.0                 # provisional value; fixed in plans/demonstration2.md
-DEMO2_LOCAL_SCALE = 300.0           # multiplier of the local model that reproduces the emulator (provisional)
-DEMO2_SHOTS = 16                    # provisional
-_DEMO2 = dict(classes=(0, 1), n_qubits=4, layers=1, beta=4.0, angle_scale=0.5, n_per_client=40, n_train_per_class=400,
+# multiplier of a noisy device scales the fault probabilities of its gates with the added faults in the
+# depolarizing part of the error model (the memory error and the probability of a spontaneous emission keep the
+# values of the emulator; plans/demonstration2.md).  The two most informative principal
+# components are encoded on the readout qubits.  The loss is the square loss of the scores, whose derivative is
+# linear in the features, and the minibatches are class-balanced.  The clients differ in the noise of their devices
+# and in their numbers of shots: two reference clients with 64 shots per circuit and six noisy clients with 4 shots.
+# The design was chosen in the local gate-level model before any run of this scenario (plans/demonstration2.md).
+# Multiplier of the gate faults of the noisy clients on the emulator, and multiplier of the local model at which the
+# model reproduces the attenuation of the readout features measured on the emulator at that multiplier
+# (results/device-attenuation/reimei-E-demonstration2-depol.json: 0.345 +- 0.020 and 0.387 +- 0.017 on the emulator
+# at 400; 0.368 and 0.369 in the model at 300).
+DEMO2_SCALE = 400.0
+DEMO2_LOCAL_SCALE = 300.0
+DEMO2_SHOTS_REFERENCE, DEMO2_SHOTS_NOISY = 64, 4
+DEMO2_BATCH, DEMO2_ROUNDS, DEMO2_ECHO_SHOTS, DEMO2_EVAL_SHOTS = 8, 20, 20, 400
+_DEMO2 = dict(classes=(0, 1), n_qubits=4, layers=1, beta=2.0, angle_scale=0.5, n_per_client=40, n_train_per_class=400,
               n_test_per_class=100, gate_scales=(1.0,) * 2 + (DEMO2_SCALE,) * 6,
-              local_scales=(1.0,) * 2 + (DEMO2_LOCAL_SCALE,) * 6, shots=(DEMO2_SHOTS,) * 8,
-              readout=(1, 2), encoding=(2, 0, 1, 3), entangler="center", memory_scaled=False)
+              local_scales=(1.0,) * 2 + (DEMO2_LOCAL_SCALE,) * 6,
+              shots=(DEMO2_SHOTS_REFERENCE,) * 2 + (DEMO2_SHOTS_NOISY,) * 6,
+              readout=(1, 2), encoding=(2, 0, 1, 3), entangler="center", memory_scaled=False, loss="square",
+              emission_fixed=True)
 SCENARIOS["demonstration2"] = Scenario(name="demonstration2", **_DEMO2)
 DEMO2_SCENARIOS = ("demonstration2",)
+DEMO2_RUN = RunConfig(rounds=DEMO2_ROUNDS, batch=DEMO2_BATCH, local_steps=1, echo_shots=DEMO2_ECHO_SHOTS,
+                      eval_shots=DEMO2_EVAL_SHOTS, eval_every=1, metric_fixed=True, record_data=True, balanced=True)
+DEMO2_SEEDS = tuple(range(12))
+DEMO2_TUNING_SEEDS = tuple(range(100, 132))
+DEMO2_DESIGN_SEEDS = tuple(range(200, 216))
+EMULATOR_EXPERIMENTS["demonstration2"] = dict(scenarios=DEMO2_SCENARIOS, run=DEMO2_RUN, tail=5, eval_inputs=20,
+                                              eval_rotate=True, segments=816, programs_per_job=1)
+DEMO2_CAMPAIGNS = {"demonstration2-reimei-E": DEMO2_SEEDS}       # on the emulator
+DEMO2_LOCAL = {"demonstration2-local": DEMO2_SEEDS}              # the same runs in the local model
+CAMPAIGN_EXPERIMENT.update({**{name: "demonstration2" for name in DEMO2_CAMPAIGNS},
+                            **{name: "demonstration2" for name in DEMO2_LOCAL},
+                            "demonstration2-smoke": "demonstration2"})
+# step-size grids of the second design (seven values, ratio sqrt(2) between neighbors)
+DEMO2_GRID_EUCLID = (0.18, 0.25, 0.35, 0.5, 0.7, 1.0, 1.4)            # plain-gradient methods
+DEMO2_GRID_NATURAL = (0.025, 0.035, 0.05, 0.07, 0.1, 0.14, 0.2)       # calibrated natural-gradient methods
+DEMO2_GRID_UNCALIBRATED = (0.05, 0.07, 0.1, 0.14, 0.2, 0.28, 0.4)     # natural gradient without the calibration (QNG+data)
+DEMO2_GRID_DATA = (0.0125, 0.018, 0.025, 0.035, 0.05, 0.07, 0.1)      # calibrated natural gradient with data shares (QFedQGT-data)
 
 
 def _experiment_of(scenario: str) -> dict | None:
@@ -220,7 +250,8 @@ def campaign_scenarios(name: str) -> tuple:
 
 def campaign_seeds(name: str) -> tuple:
     """Seeds of the campaign folder ``name`` (those of the first campaign for unknown names)."""
-    for table in (EMULATOR_CAMPAIGNS, EMULATOR_LOCAL, EMULATOR2_CAMPAIGNS, EMULATOR2_LOCAL, DEMO_CAMPAIGNS, DEMO_LOCAL):
+    for table in (EMULATOR_CAMPAIGNS, EMULATOR_LOCAL, EMULATOR2_CAMPAIGNS, EMULATOR2_LOCAL, DEMO_CAMPAIGNS, DEMO_LOCAL,
+                  DEMO2_CAMPAIGNS, DEMO2_LOCAL):
         if name in table:
             return tuple(table[name])
     return tuple(EMULATOR_SEEDS)
@@ -245,7 +276,7 @@ def eval_inputs(scenario: str) -> int:
 
 def simulation_scenarios() -> tuple:
     """Scenarios of the simulations with the gate-level model (all scenarios outside the emulator experiments)."""
-    other = emulator_scenarios() + CALIBRATION_SCENARIOS + DEMO2_SCENARIOS
+    other = emulator_scenarios() + CALIBRATION_SCENARIOS
     return tuple(k for k in SCENARIOS if k not in other)
 
 # step-size grids of scripts/run_campaign.py (stage "tune")
@@ -261,6 +292,8 @@ def tuning_seeds(scenario: str) -> tuple:
     """Tuning seeds of ``scenario``."""
     if scenario in DEMO_SCENARIOS:
         return DEMO_TUNING_SEEDS
+    if scenario in DEMO2_SCENARIOS:
+        return DEMO2_TUNING_SEEDS
     return EMULATOR2_TUNING_SEEDS if scenario in EMULATOR2_SCENARIOS else TUNING_SEEDS
 
 
@@ -271,7 +304,14 @@ _LR_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__
                         "results", "tuning", "learning_rates.json")
 
 
-def grid(method: str) -> tuple:
+def grid(method: str, scenario: str | None = None) -> tuple:
+    """Step-size grid of ``method`` (the grids of the second design for its scenario)."""
+    if scenario in DEMO2_SCENARIOS:
+        if method == "QNG+data":
+            return DEMO2_GRID_UNCALIBRATED
+        if method == "QFedQGT-data":
+            return DEMO2_GRID_DATA
+        return DEMO2_GRID_NATURAL if method in NATURAL else DEMO2_GRID_EUCLID
     return GRID_NATURAL if method in NATURAL else GRID_EUCLID
 
 

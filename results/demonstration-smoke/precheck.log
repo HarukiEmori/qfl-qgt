@@ -1,0 +1,12 @@
+[pre-check demonstration-smoke] 2026-12-02 05:33:11 pre-check run started; the campaign demonstration-reimei-E follows if its tests pass
+[OK ] the run has finished (summary.json exists)
+[OK ] every submitted job is completed  (10 of 10)
+[OK ] no job has failed  (0 failed)
+[OK ] every run has its result file  (2 of 2)
+[OK ] the accuracies, losses, parameters, weights and noise estimates are finite
+[OK ] mean noise strength of the reference clients is at most 0.1  (0.004)
+[OK ] mean noise strength of the noisy clients is between 0.4 and 0.95  (0.768 (no echo measurement of this circuit is stored))
+[OK ] the noisy clients are noisier than the reference clients  (0.768 against 0.004)
+jobs: 10 submitted, recorded cost 1738.8 HQC
+PRE-CHECK PASSED
+[pre-check demonstration-smoke] 2026-12-02 09:35:15 the tests passed; starting the campaign demonstration-reimei-E

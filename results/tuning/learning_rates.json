@@ -7,6 +7,15 @@
   "QFedQGT-purity": 0.2,
   "QFedQGT-r1": 0.2
  },
+ "demonstration2": {
+  "QFedAvg": 1.0,
+  "QFedAvg-shots": 0.5,
+  "QFedFisher": 0.35,
+  "QFedQGT": 0.1,
+  "QFedQGT-data": 0.025,
+  "QFedQGT-purity": 0.1,
+  "QNG+data": 0.14
+ },
  "emulator2_iid": {
   "Bures+data": 0.025,
   "Euclid+re": 0.6,

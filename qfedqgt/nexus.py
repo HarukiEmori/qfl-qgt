@@ -93,10 +93,11 @@ EMISSION_RATIOS = dict(p1=0.32, p2=0.3)
 class DeviceProfile:
     """Emulated device of one client: the emulator with rescaled gate errors and, by default, memory errors.
 
-    The gate faults of the emulator are depolarizing faults, except for a fraction that is a spontaneous emission
-    (``EMISSION_RATIOS``), half of which leaves the qubit outside the computational space.  With ``emission_fixed``
-    the multiplier scales the depolarizing part only: the emission fractions are divided by ``gate_scale``, so that
-    the probability of an emission stays that of the emulator with its own error parameters.
+    The documentation of the emulator describes its gate faults as asymmetric depolarizing channels, except for a
+    fraction that is a spontaneous emission (``EMISSION_RATIOS``), half of which leaves the qubit outside the
+    computational space.  With ``emission_fixed`` the emission fractions are divided by ``gate_scale``: the fault
+    probability of a gate is multiplied by ``gate_scale``, the probability of an emission stays that of the emulator
+    with its own error parameters, and the added faults belong to the depolarizing part of the error model.
     """
     device_name: str = "reimei-E"
     gate_scale: float = 1.0      # multiplies the one-qubit and two-qubit fault probabilities

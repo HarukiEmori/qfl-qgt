@@ -36,13 +36,14 @@ class Scenario:
     entangler: str = "linear"             # pairs and order of the entangling gates (qfedqgt.sim.entangling_pairs)
     memory_scaled: bool = True            # False: the multiplier of a device scales its gate faults only
     loss: str = "ce"                      # loss of the classifier (qfedqgt.model.VQC)
+    emission_fixed: bool = False          # True: on the emulator the multiplier does not scale the spontaneous emission
 
     @property
     def n_clients(self) -> int:
         return len(self.gate_scales)
 
 
-SECOND_DESIGN_FIELDS = ("readout", "encoding", "entangler", "memory_scaled", "loss")
+SECOND_DESIGN_FIELDS = ("readout", "encoding", "entangler", "memory_scaled", "loss", "emission_fixed")
 
 
 def scenario_dict(sc: Scenario) -> dict:

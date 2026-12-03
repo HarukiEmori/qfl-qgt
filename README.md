@@ -48,26 +48,39 @@ results and remain reproducible.
 weights, which is also available as `QFedQGT-r1`.  The stored results of the first revision are reproduced
 unchanged.
 
-**Demonstration (`demonstration`, `plans/demonstration.md`).**  Two-class MNIST task, one-layer circuit on four
-qubits, eight clients with IID data and 16 shots per circuit; two clients on the emulator with its own error
-rates and six with 300-fold gate and memory error rates; 10 rounds; 12 seeds.  The design, the step sizes, the
-seeds and the analysis were fixed before the first job.
+**Demonstration (`demonstration2`, `plans/demonstration2.md`).**  Two-class MNIST task, one-layer circuit on four
+qubits with the two central qubits as readout qubits, square loss, eight clients with IID data: two clients on the
+emulator with its own error rates and 64 shots per circuit, and six clients whose gate fault probabilities are
+multiplied by 400 (the probability of a spontaneous emission keeps the value of the emulator), with 4 shots per
+circuit; 20 rounds; 12 seeds.  The design, the step sizes, the seeds and the
+analysis were fixed in `plans/demonstration2.md` before the first job of this design.
 
 ```bash
-python scripts/run_campaign.py tune --scenarios demonstration      # step sizes on the tuning seeds (local model)
-python scripts/run_campaign.py select --scenarios demonstration
-python scripts/run_emulator.py --backend local --name demonstration-local      # the runs in the local model
-python scripts/demonstration_summary.py --name demonstration-local             # accuracies and the check of the update rule
-python scripts/device_geometry.py --check                                      # client geometry under gate-level noise
-python scripts/demonstration_design.py                                         # design study: 8, 16 and 64 shots (local model)
-python scripts/demonstration_rounds.py                                         # design study: 10 and 15 rounds (local model)
-python scripts/capacity_check.py demonstration                                 # accuracy of the noiseless circuit with exact gradients
+python scripts/device_attenuation.py --scenario demonstration2 --emission-fixed --scales 100 200 300 400 --label depol --cached-only
+                                                                                # attenuation of the readout qubits measured on the emulator
+python scripts/run_campaign.py tune --scenarios demonstration2     # step sizes on the tuning seeds (local model)
+python scripts/run_campaign.py select --scenarios demonstration2
+python scripts/run_emulator.py --backend local --name demonstration2-local     # the runs in the local model
+python scripts/demonstration_summary.py --name demonstration2-local            # accuracies and the check of the update rule
+python scripts/run_campaign.py main --scenarios demonstration2                 # the three methods and four variants (local model)
+python scripts/demonstration2_design.py                                        # design study: numbers of shots and of rounds
+python scripts/demonstration2_design.py --variants                             # variants for unequal and for equal shot numbers
+python scripts/device_geometry.py --scenario demonstration2                    # client geometry under gate-level noise
+python scripts/capacity_check.py demonstration2                                # accuracy of the noiseless circuit with exact gradients
 # on the emulator (requires an account with access to reimei-E and `qnx login`)
-PYTHON=python scripts/emulator_campaign_after_precheck.sh demonstration-smoke demonstration-reimei-E \
-    --scenarios demonstration --seeds 900 901 --rounds 1 --no-eval
-python scripts/demonstration_summary.py --name demonstration-reimei-E
-python scripts/make_figures.py demonstration
+PYTHON=python scripts/emulator_campaign_after_precheck.sh demonstration2-smoke demonstration2-reimei-E \
+    --scenarios demonstration2 --seeds 900 901 --rounds 1 --no-eval
+python scripts/demonstration_summary.py --name demonstration2-reimei-E
+python scripts/make_figures.py demonstration demonstration2-reimei-E
 ```
+
+**First design (`demonstration`, `plans/demonstration.md`).**  The first design of this revision read out the qubits
+0 and 1, multiplied the gate and the memory errors of the noisy devices by 300, and used 16 shots per circuit for all
+clients, the cross-entropy loss, and 10 rounds.  Its campaign on the emulator was stopped after 7 rounds and its open
+jobs were cancelled, after the measurements showed that the noise of that design attenuated the two features by
+different factors (`plans/demonstration2.md`).  Its records are kept: `results/demonstration-reimei-E/` (job log, shot tables, and the
+results of the 7 complete rounds replayed from the cache), `results/demonstration-local/`, and the design studies
+`scripts/demonstration_design.py` and `scripts/demonstration_rounds.py`.
 
 ## Layout
 
@@ -91,6 +104,8 @@ python scripts/make_figures.py demonstration
 | `scripts/emulator_precheck.py`, `scripts/emulator_campaign_after_precheck.sh` | Tests of a short pre-check run on the emulator (jobs completed, finite results, expected noise strengths), and a script that starts a campaign only after these tests pass |
 | `scripts/demonstration_summary.py` | Analysis of the demonstration: accuracies, paired differences, and the check of the update rule from the recorded Jacobians |
 | `scripts/device_geometry.py` | Bures metric, mean Uhlmann curvature and feature Jacobian of a client of the demonstration under gate-level noise, against the estimates from its echo circuit |
+| `scripts/device_attenuation.py` | Attenuation of the one-qubit expectation values on a device, qubit by qubit, with the echo signals, for several error-rate multipliers (measurement on the emulator before the design of the demonstration was fixed) |
+| `scripts/demonstration2_design.py` | Design study of the demonstration in the local model: numbers of shots of the two groups of clients, number of rounds, and variants of the rule |
 | `scripts/demonstration_design.py`, `scripts/demonstration_rounds.py` | Design studies of the demonstration in the local model: dependence on the number of shots and on the number of rounds |
 | `scripts/nexus_device_info.py` | Stores the description of a Nexus device (gate set, connectivity, error parameters) at the time of a campaign |
 | `scripts/emulator_design.py` | Candidate designs of the two-class emulator experiment of the first revision, compared in the local model before the runs |

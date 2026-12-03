@@ -51,9 +51,16 @@ WITH_ABLATIONS = ("shots_and_noise", "noise_only_x500", "emulator2_iid")
 # variants of QFedQGT of the second revision, run in the local model for the scenario of the demonstration
 VARIANTS = ("QFedQGT-data", "QFedQGT-purity", "QFedQGT-r1")
 WITH_VARIANTS = ("demonstration",)
+# variants run for the second design: data shares in place of the precisions, the natural gradient without the
+# calibration (data shares), the attenuation of the features from the purity alone, and the plain gradient with
+# weights proportional to the numbers of shots
+VARIANTS2 = ("QFedQGT-data", "QNG+data", "QFedQGT-purity", "QFedAvg-shots")
+WITH_VARIANTS2 = ("demonstration2",)
 
 
 def methods_of(scenario: str) -> tuple:
+    if scenario in WITH_VARIANTS2:
+        return MAIN_METHODS + VARIANTS2
     if scenario in WITH_VARIANTS:
         return MAIN_METHODS + VARIANTS
     return MAIN_METHODS + ABLATIONS if scenario in WITH_ABLATIONS else MAIN_METHODS
@@ -75,7 +82,7 @@ def _tasks(stage: str, scenarios) -> list:
             d = os.path.join(ROOT, "results", "tuning", sc)
             for seed in S.tuning_seeds(sc):
                 for m in methods_of(sc):
-                    for lr in S.grid(m):
+                    for lr in S.grid(m, sc):
                         tasks.append((sc, seed, f"{m}@{lr:g}", lr, os.path.join(d, f"seed{seed}__{m}@{lr:g}.npz")))
         elif stage == "sens":
             # every step size of the grid on the reported seeds (the selected one is in sim-<scenario>)
@@ -83,7 +90,7 @@ def _tasks(stage: str, scenarios) -> list:
             lrs = S.learning_rates(sc)
             for seed in S.REPORT_SEEDS:
                 for m in MAIN_METHODS:
-                    for lr in S.grid(m):
+                    for lr in S.grid(m, sc):
                         if lr != lrs[m]:
                             tasks.append((sc, seed, f"{m}@{lr:g}", lr, os.path.join(d, f"seed{seed:02d}__{m}@{lr:g}.npz")))
         else:
@@ -134,7 +141,7 @@ def select(scenarios) -> None:
         table[sc], report[sc] = {}, {}
         for m in methods_of(sc):
             rows = []
-            for lr in S.grid(m):
+            for lr in S.grid(m, sc):
                 files = sorted(glob.glob(os.path.join(d, f"seed*__{m}@{lr:g}.npz")))
                 if len(files) != len(S.tuning_seeds(sc)):
                     raise SystemExit(f"tuning runs missing for {sc} {m}@{lr:g}: {len(files)} files")

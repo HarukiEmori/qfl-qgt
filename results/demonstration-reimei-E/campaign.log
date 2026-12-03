@@ -1,0 +1,11 @@
+[campaign demonstration-reimei-E] 2026-12-02 09:35:15 started (device reimei-E, options: )
+round   1  noiseless accuracy, mean over the runs: QFedAvg=0.615  QFedFisher=0.607  QFedQGT=0.553  (5513 s)
+[stall guard] the request 'results of demonstration-reimei-E-0056-reimei-E-x1-p13-c9984-110750' to Nexus has not returned for 604 s; the process ends with status 75 and can be started again (submitted jobs are re-attached)
+[campaign demonstration-reimei-E] 2026-12-02 13:41:17 stopped with exit status 75; restart 1 in 90 s
+round   1  noiseless accuracy, mean over the runs: QFedAvg=0.615  QFedFisher=0.607  QFedQGT=0.553  (0 s)
+round   2  noiseless accuracy, mean over the runs: QFedAvg=0.613  QFedFisher=0.634  QFedQGT=0.633  (93 s)
+round   3  noiseless accuracy, mean over the runs: QFedAvg=0.590  QFedFisher=0.612  QFedQGT=0.680  (5225 s)
+round   4  noiseless accuracy, mean over the runs: QFedAvg=0.671  QFedFisher=0.628  QFedQGT=0.726  (9978 s)
+round   5  noiseless accuracy, mean over the runs: QFedAvg=0.680  QFedFisher=0.681  QFedQGT=0.775  (14713 s)
+round   6  noiseless accuracy, mean over the runs: QFedAvg=0.647  QFedFisher=0.644  QFedQGT=0.735  (19438 s)
+round   7  noiseless accuracy, mean over the runs: QFedAvg=0.709  QFedFisher=0.737  QFedQGT=0.777  (24143 s)

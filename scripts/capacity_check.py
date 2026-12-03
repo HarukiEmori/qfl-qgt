@@ -30,8 +30,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def capacity(name: str, seed: int = 0, n_train: int = 200, steps: int = 150, lr: float = 0.3, momentum: float = 0.9) -> dict:
     sc = SCENARIOS[name]
-    t = sim.layered_ansatz(sc.n_qubits, sc.layers)
-    model = VQC(t, len(sc.classes), beta=sc.beta)
+    t = sim.layered_ansatz(sc.n_qubits, sc.layers, sc.entangler, sc.encoding)
+    model = VQC(t, len(sc.classes), beta=sc.beta, readout=sc.readout, loss=sc.loss)
     ds = data.load_mnist(sc.classes, t.n_data, sc.n_train_per_class, sc.n_test_per_class,
                          angle_scale=sc.angle_scale, seed=seed)
     rng = np.random.default_rng(seed)

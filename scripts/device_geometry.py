@@ -17,6 +17,8 @@ the purity.
 
     python scripts/device_geometry.py            # writes results/geometry/device_geometry.json
     python scripts/device_geometry.py --check    # compares with the stored result
+    python scripts/device_geometry.py --scenario demonstration2    # circuit, readout qubits and noise of that scenario;
+                                                                   # writes results/geometry/device_geometry-demonstration2.json
 """
 from __future__ import annotations
 
@@ -33,6 +35,7 @@ sys.path.insert(0, ROOT)
 from qfedqgt import data, geometry as geo, sim          # noqa: E402
 
 SCALES = (1, 60, 120, 180, 236, 300, 370, 450)
+SCALES2 = (1, 60, 120, 180, 240, 300, 360, 420)      # multipliers of the second design (gate faults only)
 EPS = 0.05
 
 
@@ -43,19 +46,31 @@ def fit(A: np.ndarray, B: np.ndarray):
 
 
 def evaluate(n_qubits: int = 4, layers: int = 1, n_inputs: int = 12, n_thetas: int = 3, seed: int = 0,
-             scales=SCALES, n_classes: int = 2) -> dict:
-    t = sim.layered_ansatz(n_qubits, layers)
+             scales=SCALES, n_classes: int = 2, scenario: str | None = None) -> dict:
+    """``scenario``: circuit (order of the entangling gates, encoding), readout qubits and kind of the multiplier
+    of that scenario; the default is the circuit of the first design (chain, readout qubits 0 and 1, multiplier
+    of the gate and memory errors)."""
+    memory = None
+    if scenario is None:
+        t = sim.layered_ansatz(n_qubits, layers)
+        readout = list(range(n_classes))
+    else:
+        from qfedqgt.scenarios import SCENARIOS
+        sc = SCENARIOS[scenario]
+        t = sim.layered_ansatz(sc.n_qubits, sc.layers, sc.entangler, sc.encoding)
+        readout = list(sc.readout) if sc.readout else list(range(len(sc.classes)))
+        memory = None if sc.memory_scaled else 1.0
     N, d = t.dim, t.n_params
     ds = data.load_mnist((0, 1), t.n_data, 200, 20, angle_scale=0.5, seed=seed)
     rng = np.random.default_rng(seed)
     X = ds.X_train[rng.choice(len(ds.y_train), size=n_inputs, replace=False)]
     thetas = rng.uniform(-0.5, 0.5, size=(n_thetas, d))
-    obs = sim.z_observables(t.n, pairs=False)[:, :n_classes]          # (D, C)
+    obs = sim.z_observables(t.n, pairs=False)[:, readout]              # (D, C)
     base = sim.NoiseModel.reimei()
     e = t.echo()
     rows = []
     for s in scales:
-        noise = base.scaled(s)
+        noise = base.scaled(s, memory=memory)
         acc = {k: [] for k in ("echo", "polarization", "purity", "kappa", "kappa_res", "kappachi", "curv_res", "alpha",
                                "alpha_res", "R", "R0", "cos_plain", "cos_noiseless_metric", "cos_bures")}
         raw = {k: [] for k in ("plain", "bures_exact", "noiseless_metric", "ref_plain", "ref_nat")}
@@ -117,8 +132,11 @@ def evaluate(n_qubits: int = 4, layers: int = 1, n_inputs: int = 12, n_thetas: i
         row["update_both_client"] = nm / row["alpha_hat"]
         row["update_both_purity"] = nm / row["alpha_hat_purity"]
         rows.append(row)
-    return dict(n_qubits=n_qubits, layers=layers, n_params=d, n_inputs=n_inputs, n_thetas=n_thetas, seed=seed,
-                eps=EPS, rows=rows)
+    out = dict(n_qubits=t.n, layers=layers, n_params=d, n_inputs=n_inputs, n_thetas=n_thetas, seed=seed,
+               eps=EPS, rows=rows)
+    if scenario is not None:
+        out["scenario"] = scenario
+    return out
 
 
 def show(res: dict) -> None:
@@ -135,10 +153,12 @@ def show(res: dict) -> None:
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true", help="compare with the stored result instead of writing it")
+    ap.add_argument("--scenario", default=None, help="scenario whose circuit, readout qubits and noise are used")
     a = ap.parse_args(argv)
-    res = evaluate()
+    res = evaluate() if a.scenario is None else evaluate(scenario=a.scenario, scales=SCALES2)
     show(res)
-    path = os.path.join(ROOT, "results", "geometry", "device_geometry.json")
+    path = os.path.join(ROOT, "results", "geometry",
+                        "device_geometry.json" if a.scenario is None else f"device_geometry-{a.scenario}.json")
     if a.check:
         with open(path) as f:
             stored = json.load(f)

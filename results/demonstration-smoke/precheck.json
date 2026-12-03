@@ -1,0 +1,79 @@
+{
+ "name": "demonstration-smoke",
+ "jobs": {
+  "submitted": 10,
+  "completed": 10,
+  "failed": 0,
+  "cost_hqc": 1738.7808000000002
+ },
+ "noise_strength": {
+  "reference": [
+   0.0033389074849297096,
+   0.0033389074849297096,
+   0.006689038283243964,
+   0.0033389074849297096
+  ],
+  "noisy": [
+   0.8174258141649446,
+   0.8367006838144548,
+   0.8585786437626904,
+   0.7171572875253809,
+   0.7550510257216823,
+   0.683772233983162,
+   0.7690598923241496,
+   0.6734013676289096,
+   0.9,
+   0.6734013676289096,
+   0.8,
+   0.7291987198454679
+  ]
+ },
+ "expected_noise_strength": {
+  "value": null,
+  "source": null,
+  "multiplier": 300.0
+ },
+ "tests": [
+  {
+   "test": "the run has finished (summary.json exists)",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "test": "every submitted job is completed",
+   "passed": true,
+   "detail": "10 of 10"
+  },
+  {
+   "test": "no job has failed",
+   "passed": true,
+   "detail": "0 failed"
+  },
+  {
+   "test": "every run has its result file",
+   "passed": true,
+   "detail": "2 of 2"
+  },
+  {
+   "test": "the accuracies, losses, parameters, weights and noise estimates are finite",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "test": "mean noise strength of the reference clients is at most 0.1",
+   "passed": true,
+   "detail": "0.004"
+  },
+  {
+   "test": "mean noise strength of the noisy clients is between 0.4 and 0.95",
+   "passed": true,
+   "detail": "0.768 (no echo measurement of this circuit is stored)"
+  },
+  {
+   "test": "the noisy clients are noisier than the reference clients",
+   "passed": true,
+   "detail": "0.768 against 0.004"
+  }
+ ],
+ "passed": true
+}

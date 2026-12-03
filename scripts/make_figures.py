@@ -6,6 +6,7 @@
     python scripts/make_figures.py sweep               # final accuracy against the noise of the clients
     python scripts/make_figures.py emulator [dir ...]  # training on the emulator (default: every finished campaign)
     python scripts/make_figures.py emulator2 [dir ...] # the two-class experiment on the emulator
+    python scripts/make_figures.py demonstration [name ...]   # demonstration of the second revision (default: both designs)
     python scripts/make_figures.py table <dir> ...     # LaTeX rows of a results table
     python scripts/make_figures.py all
 
@@ -287,7 +288,9 @@ def demonstration(name: str = "demonstration-reimei-E", out: str | None = None) 
     ax.legend(loc="lower right", frameon=False)
     ax.text(0.02, 0.95, "(a)", transform=ax.transAxes, va="top")
     ax = axes[1]
-    rules = (("plain", "Plain\ngradient"), ("bures", "Bures metric\nalone"), ("both", "Both factors\n(QFedQGT)"))
+    # (b) size of the update of a client in units of the update of the noiseless circuit: the value one (dotted
+    # line) is the target; below it the client moves too little, above it too far
+    rules = (("plain", "Plain\ngradient"), ("bures", "Bures metric\nalone"), ("both", "Both parts\n(QFedQGT)"))
     width = 0.36
     top = 0.0
     for j, (g, color, label) in enumerate((("reference", "#7f7f7f", "Reference clients"), ("noisy", "#d62728", "Noisy clients"))):
@@ -295,17 +298,29 @@ def demonstration(name: str = "demonstration-reimei-E", out: str | None = None) 
             continue
         vals = [ur["slope"][g][k]["mean"] for k, _ in rules]
         errs = [ur["slope"][g][k]["se"] for k, _ in rules]
-        ax.bar(np.arange(3) + (j - 0.5) * width, vals, width, yerr=errs, color=color, alpha=0.85, capsize=2, label=label,
-               error_kw=dict(lw=0.8))
+        xs = np.arange(3) + (j - 0.5) * width
+        ax.bar(xs, vals, width, yerr=errs, color=color, alpha=0.85, capsize=2, label=label, error_kw=dict(lw=0.8))
+        if g == "noisy":
+            for x, v, e in zip(xs, vals, errs):
+                ax.text(x, v + e + 0.03, f"{v:.2f}", ha="center", va="bottom", fontsize=7, color=color)
         top = max(top, max(v + e for v, e in zip(vals, errs)))
     ax.axhline(1.0, color="k", lw=0.8, ls=":")
+    ax.set_xlim(-0.55, 2.55)
     ax.set_xticks(np.arange(3)); ax.set_xticklabels([lab for _, lab in rules])
-    ax.set_ylabel("Update relative to noiseless")
-    ax.set_ylim(0, 1.4 * top)                                         # room for the legend above the bars
-    ax.legend(loc="upper left", frameon=False)
-    ax.text(0.98, 0.95, "(b)", transform=ax.transAxes, va="top", ha="right")
-    fig.tight_layout()
-    out = out or ("demonstration.pdf" if name.endswith("reimei-E") else f"{name}.pdf")
+    ax.set_ylabel("Size of the update\n(noiseless update = 1)")
+    ymax = max(1.55 * top, 1.9)
+    ax.set_ylim(0, ymax)                                              # room for the legend above the bars
+    # reading guide in the right margin: the dotted line is the target
+    side = ax.get_yaxis_transform()                                   # x in axes fraction, y in data units
+    ax.text(1.03, 1.0, "target", transform=side, ha="left", va="center", fontsize=7, clip_on=False)
+    ax.text(1.06, 1.1, "too long $\\rightarrow$", transform=side, ha="center", va="bottom", fontsize=7, style="italic",
+            color="0.35", rotation=90, clip_on=False)
+    ax.text(1.06, 0.9, "$\\leftarrow$ too short", transform=side, ha="center", va="top", fontsize=7, style="italic",
+            color="0.35", rotation=90, clip_on=False)
+    ax.legend(loc="upper left", frameon=False, ncol=2, columnspacing=0.8, handlelength=1.2)
+    ax.text(0.98, 0.83, "(b)", transform=ax.transAxes, va="top", ha="right")
+    fig.tight_layout(rect=(0, 0, 0.97, 1))
+    out = out or (name.replace("-reimei-E", "") + ".pdf")
     fig.savefig(os.path.join(FIG, out), metadata=PDF_METADATA)
     plt.close(fig)
     print("written", os.path.join("figures", out))
@@ -343,7 +358,7 @@ if __name__ == "__main__":
     elif cmd == "emulator2":
         emulator(sys.argv[2:] or None, experiment="two_class")
     elif cmd == "demonstration":
-        for name in (sys.argv[2:] or ["demonstration-reimei-E"]):
+        for name in (sys.argv[2:] or ["demonstration-reimei-E", "demonstration2-reimei-E"]):
             demonstration(name)
     elif cmd == "table":
         table(sys.argv[2:])

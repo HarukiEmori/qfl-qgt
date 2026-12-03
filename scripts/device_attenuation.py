@@ -44,6 +44,21 @@ def attenuation(measured: np.ndarray, exact: np.ndarray, shots: int):
     return a, se, chi2
 
 
+def affine(measured: np.ndarray, exact: np.ndarray, shots: int):
+    """Fit ``measured = a * exact + b`` for every qubit: factor ``a``, constant ``b``, and their standard errors
+    from the shot noise.  A constant different from zero shows a part of the noise that is not an attenuation."""
+    out = []
+    for q in range(measured.shape[1]):
+        x, y = exact[:, q], measured[:, q]
+        X = np.stack([x, np.ones_like(x)], axis=1)
+        coef = np.linalg.lstsq(X, y, rcond=None)[0]
+        var = np.clip(1.0 - y ** 2, 1e-3, None) / shots
+        inv = np.linalg.inv(X.T @ X)
+        cov = inv @ (X.T @ (X * var[:, None])) @ inv
+        out.append((float(coef[0]), float(np.sqrt(cov[0, 0])), float(coef[1]), float(np.sqrt(cov[1, 1]))))
+    return np.array(out).T              # rows: a, se of a, b, se of b
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--device", default="reimei-E")
@@ -53,8 +68,8 @@ def main(argv=None) -> None:
     ap.add_argument("--memory-scaled", action="store_true",
                     help="multiply the memory error by the multiplier as well (default: as in the scenario)")
     ap.add_argument("--emission-fixed", action="store_true",
-                    help="do not multiply the probability of a spontaneous emission (the multiplier scales the "
-                         "depolarizing part of the gate faults only)")
+                    help="do not multiply the probability of a spontaneous emission (the added gate faults belong "
+                         "to the depolarizing part of the error model)")
     ap.add_argument("--shots", type=int, default=150)
     ap.add_argument("--inputs", type=int, default=12)
     ap.add_argument("--thetas", type=int, default=4, help="random parameter vectors (uniform in [-pi, pi])")
@@ -103,6 +118,7 @@ def main(argv=None) -> None:
             noise = sim.NoiseModel.reimei().scaled(s, memory=None if memory_scaled else 1.0)
             z = rf.counts[0] @ obs / a.shots                                             # measured <Z_q>, (C, n)
             att, att_se, chi2 = attenuation(z, exact, a.shots)
+            fa, fa_se, fb, fb_se = affine(z, exact, a.shots)
             z_loc = sim.probabilities(sim.density(t, A_fwd, noise), noise, n) @ obs
             att_loc = (z_loc * exact).sum(axis=0) / (exact ** 2).sum(axis=0)
             ce = re_.counts[0]                                                           # (C, D)
@@ -118,6 +134,8 @@ def main(argv=None) -> None:
                 scale=s, circuits=C, shots=a.shots,
                 attenuation=att.tolist(), attenuation_se=att_se.tolist(), attenuation_chi2=chi2.tolist(),
                 attenuation_local=att_loc.tolist(),
+                affine_factor=fa.tolist(), affine_factor_se=fa_se.tolist(),
+                affine_constant=fb.tolist(), affine_constant_se=fb_se.tolist(),
                 echo_polarization=pol.tolist(), echo_polarization_se=pol_se.tolist(), echo_polarization_local=pol_loc.tolist(),
                 echo_survival=surv, echo_survival_se=float(np.sqrt(max(surv * (1 - surv), 1e-12) / shots_e)),
                 echo_survival_local=surv_loc,

@@ -80,7 +80,8 @@ def main(argv=None) -> None:
                 cache = os.path.join(out_dir, f"nexus-cache-seed{seed}")
                 executor = NexusExecutor(args.project, cache, segments=args.segments, run_name=f"{name}-s{seed}")
                 device_factory = lambda scale, role, k: DeviceProfile(args.device, scale,   # noqa: E731
-                                                                      memory_scaled=sc.memory_scaled)
+                                                                      memory_scaled=sc.memory_scaled,
+                                                                      emission_fixed=sc.emission_fixed)
         model, clients, theta0, ds, eval_device = build(sc, seed, device_factory=device_factory)
         t0 = time.time()
 

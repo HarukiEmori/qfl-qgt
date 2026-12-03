@@ -156,8 +156,8 @@ def main(argv=None) -> None:
                                      run_name=name, timeout=a.timeout, max_programs_per_job=a.programs_per_job,
                                      segments_schedule=schedule, cached_only=a.cached_only,
                                      stall_timeout=a.stall_timeout if a.stall_timeout > 0 and not a.cached_only else None)
-            device_factory = lambda scale, role, k, memory_scaled=True: DeviceProfile(            # noqa: E731
-                a.device, scale, memory_scaled=memory_scaled)
+            device_factory = lambda scale, role, k, memory_scaled=True, emission_fixed=False: DeviceProfile(   # noqa: E731
+                a.device, scale, memory_scaled=memory_scaled, emission_fixed=emission_fixed)
 
     # -- setup of every run
     setups = []
@@ -168,9 +168,10 @@ def main(argv=None) -> None:
             cfg = replace(cfg, rounds=a.rounds)
         lrs = {m: S.learning_rates(sc_name)[m] for m in a.methods}
         factory = device_factory
-        if device_factory is not None and a.backend == "nexus" and not sc.memory_scaled:
+        if device_factory is not None and a.backend == "nexus" and (not sc.memory_scaled or sc.emission_fixed):
             # devices whose multiplier scales the gate faults only (second design of the demonstration)
-            factory = lambda scale, role, k, _f=device_factory: _f(scale, role, k, memory_scaled=False)   # noqa: E731
+            factory = lambda scale, role, k, _f=device_factory, _sc=sc: _f(                                # noqa: E731
+                scale, role, k, memory_scaled=_sc.memory_scaled, emission_fixed=_sc.emission_fixed)
         model, clients, theta0, ds, eval_device = build(sc, seed, device_factory=factory)
         setups.append(dict(scenario=sc_name, seed=seed, sc=sc, cfg=cfg, lrs=lrs, model=model, clients=clients,
                            theta0=theta0, ds=ds, eval_device=eval_device))
