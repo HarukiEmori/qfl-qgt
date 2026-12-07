@@ -40,6 +40,8 @@ class FakeQnx(types.ModuleType):
         self.started, self.fetched, self.configs = [], [], []
         self.broken = set()        # ids of jobs that end in an error
         self.default_state = "COMPLETED"   # final status of the jobs that are not in ``broken``
+        self.states = {}           # job id -> status reported for that job (overrides the two fields above)
+        self.cancelled = []        # ids of the jobs that were cancelled, in order
         self.offline = False       # the service does not answer
         self.partial = 0           # number of downloads that still return only the first ``partial_rows`` shots
         self.partial_rows = 2
@@ -66,7 +68,7 @@ class FakeQnx(types.ModuleType):
             def status(job):
                 if fake.offline:
                     raise ConnectionError("no route to host")
-                state = "ERROR" if str(job.id) in fake.broken else fake.default_state
+                state = fake.states.get(str(job.id)) or ("ERROR" if str(job.id) in fake.broken else fake.default_state)
                 return types.SimpleNamespace(status=f"JobStatusEnum.{state}")
 
             @staticmethod
@@ -88,6 +90,11 @@ class FakeQnx(types.ModuleType):
             @staticmethod
             def cost(job):
                 return 1.5
+
+            @staticmethod
+            def cancel(job):
+                fake.cancelled.append(str(job.id))
+                fake.states[str(job.id)] = "CANCELLED"
 
             @staticmethod
             def get(id=None, **kw):
@@ -622,3 +629,153 @@ def test_rewrite_from_the_cache_after_a_repair(tmp_path, monkeypatch, capsys):
     runner.main(args + ["--cached-only"])
     assert "2 of 2 stored result files are reproduced" in capsys.readouterr().out
     assert len(fake.started) == n_jobs
+
+
+def test_a_job_still_queued_when_the_waiting_time_ends_stays_attachable(tmp_path, monkeypatch):
+    fake = FakeQnx()
+    monkeypatch.setitem(sys.modules, "qnexus", fake)
+    from qfedqgt.nexus import DeviceProfile, NexusExecutor
+
+    device = DeviceProfile("reimei-E", 40.0)
+    cache = str(tmp_path / "cache")
+    fake.default_state = "QUEUED"
+    kinds = []
+    for attempt in range(4):                           # more runs than ``max_job_failures``
+        ex = NexusExecutor("test", cache, segments=2, timeout=0.0, poll_interval=0.0, max_job_failures=3)
+        with pytest.raises(Exception) as info:
+            ex.run(_requests(device)[1])
+        kinds.append(type(info.value).__name__)
+    assert kinds == ["TimeoutError"] * 4               # the wait ends every time, and the run never stops for good
+    assert len(fake.started) == 1                      # nothing is submitted in place of the waiting job
+    assert [e["event"] for e in _events(cache)] == ["submitted", "reattached", "reattached", "reattached"]
+
+    # once the job has completed, the next run collects its result
+    fake.default_state = "COMPLETED"
+    ex = NexusExecutor("test", cache, segments=2)
+    t, reqs = _requests(device)
+    ex.run(reqs)
+    assert len(fake.started) == 1 and reqs[0].counts.shape == (1, 3, t.dim)
+
+
+def _log_with_ended_waits(tmp_path, device, n_jobs=3):
+    """A job log in which the same programs were submitted ``n_jobs`` times and every job is recorded as failed
+    because its waiting time ended.  Returns the cache directory and the job identifiers in the order of submission."""
+    from qfedqgt.nexus import NexusExecutor
+
+    records = []
+    for i in range(n_jobs):
+        scratch = str(tmp_path / f"scratch{i}")
+        t, reqs = _requests(device)
+        rows = np.concatenate([r.A for r in reqs], axis=0)
+        NexusExecutor("test", scratch, segments=2)._submit(
+            device, [(t, rows[s:s + 2], reqs[0].shots) for s in range(0, rows.shape[0], 2)], f"attempt{i}")
+        sub = _events(scratch)[0]
+        records += [sub, dict(event="failed", name=sub["name"], job_id=sub["job_id"],
+                              error=f"TimeoutError('job {sub['name']} not completed after 43200 s (status QUEUED)')",
+                              time="2026-01-01T00:00:00+0000")]
+    cache = str(tmp_path / "cache")
+    os.makedirs(cache)
+    with open(os.path.join(cache, "jobs.jsonl"), "w") as f:
+        f.write("".join(json.dumps(r) + "\n" for r in records))
+    return cache, [r["job_id"] for r in records if r["event"] == "submitted"]
+
+
+def test_a_job_recorded_as_failed_by_an_ended_wait_is_collected_once_it_has_completed(tmp_path, monkeypatch):
+    fake = FakeQnx()
+    monkeypatch.setitem(sys.modules, "qnexus", fake)
+    from qfedqgt.nexus import DeviceProfile, NexusExecutor
+
+    device = DeviceProfile("reimei-E", 40.0)
+    cache, (first, second, third) = _log_with_ended_waits(tmp_path, device)
+    fake.states.update({second: "QUEUED", third: "QUEUED"})      # the first job has completed in the meantime
+    n_started = len(fake.started)
+    fake.fetched.clear()
+    ex = NexusExecutor("test", cache, segments=2, max_job_failures=3)
+    t, reqs = _requests(device)
+    ex.run(reqs)
+    assert len(fake.started) == n_started                         # nothing is submitted
+    assert fake.fetched == [first]                                # the first job of the programs is attached again
+    assert reqs[0].counts.shape == (1, 3, t.dim)
+    assert [e["event"] for e in _events(cache)][-2:] == ["reattached", "completed"]
+    # the record of this run and a later run from the cache name the job that produced the tables
+    assert [r["job_id"] for r in ex.job_records] == [first]
+    ex2 = NexusExecutor("test", cache, segments=2)
+    ex2.run(_requests(device)[1])
+    assert [r["job_id"] for r in ex2.job_records] == [first] and ex2.qnx is None
+
+
+def test_ended_waits_do_not_count_as_failures_of_the_programs(tmp_path, monkeypatch):
+    fake = FakeQnx()
+    monkeypatch.setitem(sys.modules, "qnexus", fake)
+    from qfedqgt.nexus import DeviceProfile, NexusExecutor
+
+    device = DeviceProfile("reimei-E", 40.0)
+    cache, (first, second, third) = _log_with_ended_waits(tmp_path, device)
+    fake.broken.add(first)                                        # the first job ends in an error
+    fake.states.update({second: "QUEUED", third: "QUEUED"})
+    ex = NexusExecutor("test", cache, segments=2, max_job_failures=3)
+    with pytest.raises(RuntimeError) as info:
+        ex.run(_requests(device)[1])
+    assert type(info.value).__name__ == "RuntimeError"            # one failed job: the run may be started again
+    assert "ERROR" in str(info.value)
+
+
+def test_a_cancellation_is_recorded_and_the_cancelled_job_is_not_attached(tmp_path, monkeypatch):
+    fake = FakeQnx()
+    monkeypatch.setitem(sys.modules, "qnexus", fake)
+    from qfedqgt.nexus import DeviceProfile, NexusExecutor, cancel_jobs
+
+    device = DeviceProfile("reimei-E", 40.0)
+    cache, (first, second) = _log_with_ended_waits(tmp_path, device, n_jobs=2)
+    fake.states[first] = "QUEUED"
+    done = cancel_jobs(cache, [first], reason="superseded by a later job", qnx=fake)
+    assert fake.cancelled == [first] and [(r["job_id"], r["status"]) for r in done] == [(first, "CANCELLED")]
+    last = _events(cache)[-1]
+    assert last["event"] == "cancelled" and last["job_id"] == first and last["reason"] == "superseded by a later job"
+    with pytest.raises(KeyError):
+        cancel_jobs(cache, ["not-a-job-of-this-log"], reason="x", qnx=fake)
+
+    fake.fetched.clear()
+    ex = NexusExecutor("test", cache, segments=2)
+    t, reqs = _requests(device)
+    ex.run(reqs)                                                  # attaches the job that was not cancelled
+    assert fake.fetched == [second] and reqs[0].counts.shape == (1, 3, t.dim)
+
+
+def test_a_submission_beyond_the_budget_is_refused(tmp_path, monkeypatch):
+    fake = FakeQnx()
+    monkeypatch.setitem(sys.modules, "qnexus", fake)
+    from qfedqgt.nexus import DeviceProfile, NexusExecutor, NexusJobFatal, program_cost
+
+    cache = str(tmp_path / "cache")
+    t, reqs = _requests(DeviceProfile("H2-2E", 40.0))
+    one = sum(program_cost(t, n, reqs[0].shots) for n in (2, 2, 1))       # the three programs of one run
+    NexusExecutor("test", cache, segments=2, budget=1.5 * one).run(reqs)  # fits the budget
+    assert len(fake.started) == 1
+    with pytest.raises(NexusJobFatal, match="budget"):                   # a second run of the same size does not fit
+        NexusExecutor("test", cache, segments=2, budget=1.5 * one).run(_requests(DeviceProfile("H2-2E", 80.0))[1])
+    assert len(fake.started) == 1                                        # ... and nothing of it was submitted
+    assert [e["event"] for e in _events(cache)] == ["submitted", "completed"]
+    NexusExecutor("test", cache, segments=2, budget=2.5 * one).run(_requests(DeviceProfile("H2-2E", 80.0))[1])
+    assert len(fake.started) == 2
+    # results that are already in the cache need no budget
+    NexusExecutor("test", cache, segments=2, budget=0.0).run(_requests(DeviceProfile("H2-2E", 80.0))[1])
+    assert len(fake.started) == 2
+
+
+def test_status_counts_a_job_that_completed_after_an_ended_wait_as_completed(tmp_path):
+    import importlib.util
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    spec = importlib.util.spec_from_file_location("emulator_status_cli", os.path.join(root, "scripts", "emulator_status.py"))
+    status = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(status)
+    log = [dict(event="submitted", job_id="a"), dict(event="failed", job_id="a", error="TimeoutError('...')"),
+           dict(event="reattached", job_id="a"), dict(event="completed", job_id="a", cost=1.0),
+           dict(event="submitted", job_id="b"), dict(event="failed", job_id="b", error="TimeoutError('...')"),
+           dict(event="cancelled", job_id="b"), dict(event="submitted", job_id="c")]
+    path = tmp_path / "jobs.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in log))
+    submitted, completed, failed = status.read_jobs(str(path))
+    assert set(submitted) == {"a", "b", "c"} and set(completed) == {"a"} and set(failed) == {"b"}
+

@@ -78,8 +78,8 @@ def test_device_profiles():
     new = DeviceProfile("reimei-E", 400.0, memory_scaled=False, emission_fixed=True)
     params = new.error_params()
     assert params["p1_scale"] == params["p2_scale"] == 400.0 and "memory_scale" not in params
-    assert np.isclose(params["p2_emission_ratio"] * 400.0, EMISSION_RATIOS["p2"])               # emission probability unchanged
-    assert np.isclose(params["p1_emission_ratio"] * 400.0, EMISSION_RATIOS["p1"])
+    assert np.isclose(params["p2_emission_ratio"] * 400.0, EMISSION_RATIOS["reimei-E"]["p2"])   # emission probability unchanged
+    assert np.isclose(params["p1_emission_ratio"] * 400.0, EMISSION_RATIOS["reimei-E"]["p1"])
     assert new.key_dict() != old.key_dict() and new.tag != DeviceProfile("reimei-E", 400.0).tag
     assert DeviceProfile("reimei-E", 1.0, memory_scaled=False, emission_fixed=True).error_params() is None
 

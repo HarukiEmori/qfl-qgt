@@ -203,6 +203,21 @@ class NoiseModel:
         """Published error parameters of the reimei emulator (Nexus backend page, read on 2026-11-18)."""
         return NoiseModel(p1=2.8e-5, p2=1.2e-3, p_meas0=7.0e-4, p_meas1=4.0e-3, p_init=4.0e-5, p_idle=2.8e-4)
 
+    @staticmethod
+    def for_device(name: str) -> "NoiseModel":
+        """Gate-level model with the error parameters that the service lists for the emulator ``name``.
+
+        ``H2-2E`` (read on 2026-12-06): fault probabilities of the one- and two-qubit gates, of the measurement and of
+        the preparation, the parameters of the angle dependence of the two-qubit faults, and the memory error of the
+        hardware that the emulator describes.
+        """
+        if name == "H2-2E":
+            return NoiseModel(p1=3.4e-5, p2=8.0e-4, przz_a=1.518, przz_b=0.241, przz_power=1.0,
+                              p_meas0=9.0e-4, p_meas1=1.9e-3, p_init=4.0e-5, p_idle=3.7e-4)
+        if name == "reimei-E":
+            return NoiseModel.reimei()
+        raise KeyError(f"no error parameters are stored for the device {name}")
+
 
 # --------------------------------------------------------------------------- operators
 @lru_cache(maxsize=None)

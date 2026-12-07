@@ -32,7 +32,7 @@ import numpy as np
 from . import provenance, sim
 
 __all__ = ["DeviceProfile", "build_program", "program_cost", "AerExecutor", "NexusExecutor", "NexusUnreachable",
-           "incomplete_tables", "redownload_incomplete", "redownloaded",
+           "incomplete_tables", "redownload_incomplete", "redownloaded", "cancel_jobs", "EMISSION_RATIOS",
            "NexusJobFatal", "FATAL_EXIT_STATUS", "NexusIncompleteResult",
            "STALL_EXIT_STATUS", "login_status"]
 
@@ -59,7 +59,7 @@ _ENDED_ON_PURPOSE = ("CANCELLED", "CANCELLING", "TERMINATED", "DEPLETED")
 
 
 class NexusJobFatal(RuntimeError):
-    """A job was ended on purpose, or the same programs failed repeatedly.
+    """A job was ended on purpose, the same programs failed repeatedly, or a submission would exceed the budget.
 
     A job with the status cancelled, terminated or depleted was stopped by the user or by the
     service, and programs that fail again and again will keep failing.  Submitting them once more
@@ -84,9 +84,9 @@ def login_status() -> str:
     return "Nexus login: valid"
 
 
-# fractions of the one-qubit and two-qubit gate faults of reimei-E that are spontaneous emissions
-# (``p1_emission_ratio`` and ``p2_emission_ratio`` as listed by the service on 2026-12-02; results/*/device-info.json)
-EMISSION_RATIOS = dict(p1=0.32, p2=0.3)
+# fractions of the one-qubit and two-qubit gate faults of an emulator that are spontaneous emissions
+# (``p1_emission_ratio`` and ``p2_emission_ratio`` of its error model as listed by the service; results/*/device-info.json)
+EMISSION_RATIOS = {"reimei-E": dict(p1=0.32, p2=0.3), "H2-2E": dict(p1=0.36, p2=0.16)}
 
 
 @dataclass(frozen=True)
@@ -113,7 +113,8 @@ class DeviceProfile:
         if self.memory_scaled:
             out["memory_scale"] = s
         if self.emission_fixed:
-            out.update(p1_emission_ratio=EMISSION_RATIOS["p1"] / s, p2_emission_ratio=EMISSION_RATIOS["p2"] / s)
+            ratios = EMISSION_RATIOS[self.device_name]
+            out.update(p1_emission_ratio=ratios["p1"] / s, p2_emission_ratio=ratios["p2"] / s)
         return out
 
     def key_dict(self) -> dict:
@@ -316,6 +317,37 @@ def redownload_incomplete(cache_dir: str, qnx=None, log=print) -> list:
     return done
 
 
+def _wait_ended(rec: dict) -> bool:
+    """True for a record ``failed`` that only says that the waiting time of a run ended (the job itself did not fail)."""
+    return rec.get("event") == "failed" and str(rec.get("error", "")).startswith("TimeoutError")
+
+
+def cancel_jobs(cache_dir: str, job_ids, reason: str, qnx=None) -> list:
+    """Cancel submitted jobs of the job log of ``cache_dir`` on the service and record the cancellations.
+
+    Every identifier must belong to a submitted job of ``jobs.jsonl`` (``KeyError`` otherwise; nothing is cancelled then).
+    For each job a record ``cancelled`` (job, reason, status reported by the service after the request, time) is
+    appended to the log.  The executor does not attach a job with such a record.  Returns the records.
+    """
+    known = {r["job_id"]: r for r in job_log(cache_dir) if r.get("event") == "submitted"}
+    missing = [j for j in job_ids if j not in known]
+    if missing:
+        raise KeyError(f"not a submitted job of {provenance._relative(cache_dir)}: {', '.join(missing)}")
+    if qnx is None:
+        import qnexus as qnx
+    out = []
+    for job_id in job_ids:
+        job = qnx.jobs.get(id=job_id)
+        qnx.jobs.cancel(job)
+        state = str(qnx.jobs.status(job).status).split(".")[-1]
+        rec = dict(event="cancelled", name=known[job_id].get("name"), job_id=job_id, reason=reason, status=state,
+                   time=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
+        with open(os.path.join(cache_dir, "jobs.jsonl"), "a") as f:
+            f.write(json.dumps(rec) + "\n")
+        out.append(rec)
+    return out
+
+
 class _ProgramExecutor:
     """Groups requests by (device, shots), packs them into programs, and parses the shots."""
 
@@ -340,6 +372,9 @@ class _ProgramExecutor:
         """Shot tables of the programs of ``_submit``, in the same order."""
         raise NotImplementedError
 
+    def _before_submission(self, plans: list) -> None:
+        """Called once per ``run`` with ``[(device, specs), ...]`` of all devices before anything is submitted."""
+
     def _segments_now(self) -> int:
         seg = self.segments
         for first, value in self.segments_schedule:
@@ -360,7 +395,7 @@ class _ProgramExecutor:
             if key not in groups:
                 devices.setdefault(req.device, []).append(key)
             groups.setdefault(key, []).append(i)
-        handles = []
+        plans = []
         for device, keys in devices.items():
             specs, layout = [], []
             for key in keys:
@@ -374,7 +409,10 @@ class _ProgramExecutor:
                     layout.append((members, template, shots, len(specs), len(chunks)))
                     specs += [(template, ch, shots) for ch in chunks]
             circuits = sum(len(ch) for _, ch, _ in specs)
-            label = f"{getattr(device, 'tag', 'local')}-p{len(specs)}-c{circuits}"
+            plans.append((device, specs, layout, f"{getattr(device, 'tag', 'local')}-p{len(specs)}-c{circuits}"))
+        self._before_submission([(device, specs) for device, specs, _, _ in plans])
+        handles = []
+        for device, specs, layout, label in plans:
             handles.append((layout, specs, self._submit(device, specs, label)))
             self.n_programs += len(specs)
             self.cost_estimate += sum(program_cost(t, len(ch), m) for t, ch, m in specs)
@@ -448,14 +486,21 @@ class NexusExecutor(_ProgramExecutor):
     the process with status ``STALL_EXIT_STATUS`` when a request has not returned within that
     many seconds; a caller such as ``scripts/emulator_campaign.sh`` then starts the process
     again, and the new process re-attaches to the submitted jobs.
+
+    A job that is still queued or running when the waiting time ``timeout`` of a run ends is not a failed job: the run
+    stops with ``TimeoutError``, and the next run attaches the same job again.  With ``budget`` set, a call of ``run``
+    whose new programs would raise the credits of all jobs of the log above the budget submits nothing and raises
+    :class:`NexusJobFatal`.
     """
 
     def __init__(self, project: str, cache_dir: str, segments: int = 32, run_name: str = "qfedqgt",
                  max_programs_per_job: int = 300, timeout: float | None = None, cost_margin: float = 2.0,
                  io_threads: int = 4, poll_interval: float = 20.0, max_poll_failures: int = 90,
                  segments_schedule=(), cached_only: bool = False, stall_timeout: float | None = None,
-                 max_job_failures: int = 3, download_attempts: int = 8, download_retry_delay: float = 20.0):
+                 max_job_failures: int = 3, download_attempts: int = 8, download_retry_delay: float = 20.0,
+                 budget: float | None = None):
         super().__init__(segments, segments_schedule)
+        self.budget = budget                        # upper limit of the credits of all jobs of the log (None: no limit)
         self.max_job_failures = max_job_failures    # failed jobs of the same program before the run stops for good
         self.download_attempts = download_attempts          # downloads of a result that holds too few shots
         self.download_retry_delay = download_retry_delay    # seconds between two such downloads
@@ -618,13 +663,14 @@ class NexusExecutor(_ProgramExecutor):
                     continue
                 if rec.get("event") == "submitted" and "keys" in rec:
                     submitted[rec["job_id"]] = rec
-                elif rec.get("event") in ("completed", "reattach-failed", "failed"):
+                elif rec.get("event") in ("completed", "reattach-failed", "cancelled") or (
+                        rec.get("event") == "failed" and not _wait_ended(rec)):
                     done.add(rec.get("job_id"))
         out = {}
-        for job_id, rec in submitted.items():
+        for job_id, rec in submitted.items():        # in the order of submission: the first open job of a program
             if job_id not in done:
                 for key, ref_id in zip(rec["keys"], rec["ref_ids"]):
-                    out[key] = (job_id, ref_id, rec["name"])
+                    out.setdefault(key, (job_id, ref_id, rec["name"]))
         return out
 
     def _failures(self, keys) -> int:
@@ -641,7 +687,7 @@ class NexusExecutor(_ProgramExecutor):
                     continue
                 if rec.get("event") == "submitted" and "keys" in rec:
                     submitted[rec["job_id"]] = rec["keys"]
-                elif rec.get("event") == "failed":
+                elif rec.get("event") == "failed" and not _wait_ended(rec):
                     for key in submitted.get(rec.get("job_id"), ()):
                         count[key] = count.get(key, 0) + 1
         return max((count.get(k, 0) for k in keys), default=0)
@@ -649,7 +695,7 @@ class NexusExecutor(_ProgramExecutor):
     def _job_index(self) -> tuple:
         """({job id: merged log record}, {cache key: job id}) from ``jobs.jsonl``."""
         path = os.path.join(self.cache_dir, "jobs.jsonl")
-        jobs, by_key = {}, {}
+        jobs, by_key, candidates = {}, {}, {}
         if not os.path.exists(path):
             return jobs, by_key
         with open(path) as f:
@@ -667,9 +713,12 @@ class NexusExecutor(_ProgramExecutor):
                                         submitted=rec.get("time"), commit=rec.get("commit"),
                                         modified=rec.get("modified"), completed=None, cost=None)
                     for key in rec.get("keys", []):
-                        by_key[key] = job_id
+                        candidates.setdefault(key, []).append(job_id)
                 elif event == "completed" and job_id in jobs:
                     jobs[job_id].update(completed=rec.get("time"), cost=rec.get("cost"))
+        for key, ids in candidates.items():          # the table of a program is that of its last completed job
+            completed = [j for j in ids if jobs[j]["completed"]]
+            by_key[key] = (completed or ids)[-1]
         return jobs, by_key
 
     def _note_jobs(self, keys, source: str) -> None:
@@ -683,6 +732,38 @@ class NexusExecutor(_ProgramExecutor):
             if job_id is not None and job_id not in seen:
                 seen.add(job_id)
                 self.job_records.append(dict(jobs[job_id], source=source))
+
+    def _committed(self) -> float:
+        """Credits of the jobs of the log: for a completed job the charged cost (at least the estimate of its
+        submission), for every other submitted job that was not cancelled the estimate of its submission."""
+        estimate, charged, cancelled = {}, {}, set()
+        for rec in job_log(self.cache_dir):
+            event, job_id = rec.get("event"), rec.get("job_id")
+            if event == "submitted":
+                estimate[job_id] = float(rec.get("cost_estimate") or 0.0)
+            elif event == "completed" and isinstance(rec.get("cost"), (int, float)) and rec["cost"] == rec["cost"]:
+                charged[job_id] = float(rec["cost"])
+            elif event == "cancelled":
+                cancelled.add(job_id)
+        return sum(max(e, charged.get(j, 0.0)) for j, e in estimate.items() if j in charged or j not in cancelled)
+
+    def _before_submission(self, plans: list) -> None:
+        if self.budget is None or self.cached_only:
+            return
+        pending, need = None, 0.0
+        for device, specs in plans:
+            for template, chunk, shots in specs:
+                key = self._key(device, template, chunk, shots)
+                if os.path.exists(os.path.join(self.cache_dir, key + ".npz")):
+                    continue
+                pending = self._pending() if pending is None else pending
+                if key not in pending:
+                    need += program_cost(template, len(chunk), shots)
+        if need > 0.0:
+            committed = self._committed()
+            if committed + need > self.budget:
+                raise NexusJobFatal(f"the new programs need {need:.1f} HQC, and {committed:.1f} HQC of the budget of "
+                                    f"{self.budget:.1f} HQC are committed to the jobs of this log; nothing was submitted")
 
     # -- runner interface
     def _submit(self, device, specs, label):
@@ -742,6 +823,7 @@ class NexusExecutor(_ProgramExecutor):
             self._log(dict(event="submitted", name=name, job_id=str(job.id), device=device.key_dict(),
                            shots=sorted(set(shots)), circuit_shots=int(sum(len(specs[j][1]) * specs[j][2] for j in part)),
                            programs=len(part), keys=[keys[j] for j in part], ref_ids=ref_ids, program_shots=shots,
+                           cost_estimate=float(sum(program_cost(specs[j][0], len(specs[j][1]), specs[j][2]) for j in part)),
                            commit=self._program.get("commit"), modified=bool(self._program.get("modified")),
                            time=time.strftime("%Y-%m-%dT%H:%M:%S%z")))
         return dict(keys=keys, jobs=jobs, specs=specs)
@@ -752,8 +834,9 @@ class NexusExecutor(_ProgramExecutor):
         for item in handle["jobs"]:
             try:
                 self._wait(item["job"], item["name"])
-            except NexusUnreachable:
-                raise                   # the job itself is fine: the next run re-attaches to it
+            except (NexusUnreachable, TimeoutError):
+                raise                   # the job itself is fine (unreachable service, or still queued or running
+                                        # when the waiting time ended): the next run re-attaches to it
             except Exception as exc:
                 # an errored job is recorded so that a later run submits its programs again
                 # instead of re-attaching to it

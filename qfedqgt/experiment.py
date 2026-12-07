@@ -37,13 +37,14 @@ class Scenario:
     memory_scaled: bool = True            # False: the multiplier of a device scales its gate faults only
     loss: str = "ce"                      # loss of the classifier (qfedqgt.model.VQC)
     emission_fixed: bool = False          # True: on the emulator the multiplier does not scale the spontaneous emission
+    device: str = "reimei-E"              # emulator of the scenario: its error parameters define the local model
 
     @property
     def n_clients(self) -> int:
         return len(self.gate_scales)
 
 
-SECOND_DESIGN_FIELDS = ("readout", "encoding", "entangler", "memory_scaled", "loss", "emission_fixed")
+SECOND_DESIGN_FIELDS = ("readout", "encoding", "entangler", "memory_scaled", "loss", "emission_fixed", "device")
 
 
 def scenario_dict(sc: Scenario) -> dict:
@@ -66,7 +67,7 @@ def build(sc: Scenario, seed: int, base_noise: sim.NoiseModel | None = None, dev
     ``device_factory(gate_scale, role, index)`` can supply other device objects, for example
     emulator profiles for :class:`qfedqgt.nexus.NexusExecutor`.
     """
-    base = base_noise or sim.NoiseModel.reimei()
+    base = base_noise or sim.NoiseModel.for_device(sc.device)
     t = sim.layered_ansatz(sc.n_qubits, sc.layers, sc.entangler, sc.encoding)
     model = VQC(t, len(sc.classes), beta=sc.beta, readout=sc.readout, loss=sc.loss)
     memory = None if sc.memory_scaled else 1.0     # multiplier of the idling faults (None: that of the gates)

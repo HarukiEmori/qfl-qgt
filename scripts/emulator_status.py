@@ -24,7 +24,7 @@ sys.path.insert(0, ROOT)
 
 
 def read_jobs(path: str) -> tuple:
-    """(submitted, completed, failed) from ``jobs.jsonl``: dictionaries {job id: record}."""
+    """(submitted, completed, failed or cancelled) from ``jobs.jsonl``: dictionaries {job id: record}."""
     submitted, completed, failed = {}, {}, {}
     if os.path.exists(path):
         with open(path) as f:
@@ -38,8 +38,10 @@ def read_jobs(path: str) -> tuple:
                     submitted[job_id] = rec
                 elif event == "completed":
                     completed[job_id] = rec
-                elif event in ("failed", "reattach-failed"):
+                elif event in ("failed", "reattach-failed", "cancelled"):
                     failed[job_id] = rec
+    for job_id in completed:                    # a job that completed after an ended wait is a completed job
+        failed.pop(job_id, None)
     return submitted, completed, failed
 
 

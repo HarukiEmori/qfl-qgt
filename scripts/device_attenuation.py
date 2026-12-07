@@ -78,6 +78,7 @@ def main(argv=None) -> None:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--timeout", type=float, default=6 * 3600.0)
     ap.add_argument("--cached-only", action="store_true", help="never submit a job; fail if a result is not in the cache")
+    ap.add_argument("--budget", type=float, default=None, help="upper limit of the credits of the jobs of this measurement (HQC)")
     a = ap.parse_args(argv)
 
     sc = SCENARIOS[a.scenario]
@@ -100,7 +101,7 @@ def main(argv=None) -> None:
     stem = f"{a.device}-{a.scenario}" + (f"-{a.label}" if a.label else "")
     out_dir = os.path.join(ROOT, "results", "device-attenuation")
     ex = NexusExecutor(a.project, os.path.join(out_dir, f"cache-{stem}"), segments=C, run_name=f"attenuation-{stem}",
-                       timeout=a.timeout, cached_only=a.cached_only)
+                       timeout=a.timeout, cached_only=a.cached_only, budget=a.budget)
     devices = [DeviceProfile(a.device, float(s), memory_scaled=memory_scaled, emission_fixed=a.emission_fixed)
                for s in a.scales]
     fwd = [Request(d, t, A_fwd, a.shots, tag=f"forward-{d.tag}") for d in devices]
@@ -115,7 +116,7 @@ def main(argv=None) -> None:
         ex.run(fwd + echo)
         rows = []
         for s, rf, re_ in zip(a.scales, fwd, echo):
-            noise = sim.NoiseModel.reimei().scaled(s, memory=None if memory_scaled else 1.0)
+            noise = sim.NoiseModel.for_device(a.device).scaled(s, memory=None if memory_scaled else 1.0)
             z = rf.counts[0] @ obs / a.shots                                             # measured <Z_q>, (C, n)
             att, att_se, chi2 = attenuation(z, exact, a.shots)
             fa, fa_se, fb, fb_se = affine(z, exact, a.shots)
