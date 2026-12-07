@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Tests of a short pre-check run on the emulator, made before a campaign is started.
 
-A pre-check run executes one round of a few runs whose seeds are not part of the experiment
+A pre-check run executes one round of a few runs whose seeds are not part of the demonstration
 (``scripts/run_emulator.py --rounds 1 --no-eval --seeds ...``).  It uses the circuits, the programs
 and the devices of the campaign.  This script reads its results and tests that
 
@@ -10,10 +10,9 @@ and the devices of the campaign.  This script reads its results and tests that
    training loss and weights of every method, and the estimated noise strength, metric attenuation and
    variance of QFedQGT),
 3. the noise strength that QFedQGT estimates from the echo circuits is small for the reference
-   clients and, for the noisy clients, close to the echo measurement of the same circuit
-   (``results/nexus-geometry/<device>-calibration_n<qubits>.json`` or ``...-<scenario>.json``).
+   clients and lies in the range expected for the noisy clients.
 
-    python scripts/emulator_precheck.py --name emulator2-smoke
+    python scripts/emulator_precheck.py --name <name of the pre-check run>
 
 The report is printed and written to ``results/<name>/precheck.json``.  The exit status is 0 if all
 tests pass and 1 otherwise; ``scripts/emulator_campaign_after_precheck.sh`` starts a campaign only
@@ -33,13 +32,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 # Arrays that must be finite.  Other stored arrays are undefined by design in some rounds or for some methods:
-# the heterogeneity estimate of the first round, the per-round accuracy on the device (not evaluated on the
-# emulator), and the noise strength of the methods that do not estimate it.
+# the parameter ``zeta2`` of the weights in the first round, the per-round accuracy on the device (not evaluated
+# on the emulator), and the noise strength of the methods that do not estimate it.
 FINITE = ("acc_exact", "loss_exact", "theta", "train_loss", "weights")
 FINITE_QFEDQGT = ("p_hat", "kappa_hat", "sigma2")
 REFERENCE_MAX = 0.1        # largest accepted mean noise strength of the reference clients
-NOISY_TOLERANCE = 0.2      # accepted distance of the mean noise strength of the noisy clients from the echo measurement
-NOISY_RANGE = (0.4, 0.95)  # accepted range when no echo measurement of the circuit is stored
+NOISY_RANGE = (0.4, 0.95)  # accepted range of the mean noise strength of the noisy clients
 
 
 def job_events(path: str) -> dict:
@@ -65,21 +63,6 @@ def job_events(path: str) -> dict:
     return out
 
 
-def expected_noise(device: str, scenario: str, qubits: int, scale: float, p_max: float, root: str = ROOT):
-    """Noise strength of the echo measurement of the circuit at the multiplier ``scale`` (None if not stored)."""
-    folder = os.path.join(root, "results", "nexus-geometry")
-    for stem in (f"{device}-calibration_n{qubits}", f"{device}-{scenario}"):
-        path = os.path.join(folder, stem + ".json")
-        if not os.path.exists(path):
-            continue
-        with open(path) as f:
-            rows = json.load(f)["rows"]
-        for r in rows:
-            if float(r["scale"]) == float(scale):
-                return min(float(r["p_hat"]), p_max), os.path.relpath(path, root)
-    return None, None
-
-
 def check(name: str, root: str = ROOT) -> dict:
     """Tests of the pre-check run ``results/<name>`` under ``root``; ``passed`` is True if all tests pass."""
     out_dir = os.path.join(root, "results", name)
@@ -101,12 +84,9 @@ def check(name: str, root: str = ROOT) -> dict:
     test("no job has failed", jobs["failed"] == 0, f"{jobs['failed']} failed")
 
     ref, noisy, finite, runs, not_finite = [], [], True, 0, []
-    scale = qubits = scenario = p_max = None
     for row in summary["runs"]:
-        sc, cfg = row["scenario_definition"], row["run"]
-        scenario, qubits, p_max = row["scenario"], int(sc["n_qubits"]), float(cfg["p_max"])
+        sc = row["scenario_definition"]
         scales = np.asarray(sc["gate_scales"], dtype=float)
-        scale = float(scales.max())
         files = glob.glob(os.path.join(out_dir, f"{row['scenario']}-seed{row['seed']}.npz"))
         if len(files) != 1:
             finite = False
@@ -128,14 +108,8 @@ def check(name: str, root: str = ROOT) -> dict:
     if ref and noisy:
         mean_ref, mean_noisy = float(np.mean(ref)), float(np.mean(noisy))
         test(f"mean noise strength of the reference clients is at most {REFERENCE_MAX:g}", mean_ref <= REFERENCE_MAX, f"{mean_ref:.3f}")
-        expected, source = expected_noise(summary.get("device", ""), scenario, qubits, scale, p_max, root)
-        report["expected_noise_strength"] = dict(value=expected, source=source, multiplier=scale)
-        if expected is None:
-            test(f"mean noise strength of the noisy clients is between {NOISY_RANGE[0]:g} and {NOISY_RANGE[1]:g}",
-                 NOISY_RANGE[0] <= mean_noisy <= NOISY_RANGE[1], f"{mean_noisy:.3f} (no echo measurement of this circuit is stored)")
-        else:
-            test(f"mean noise strength of the noisy clients is within {NOISY_TOLERANCE:g} of the echo measurement",
-                 abs(mean_noisy - expected) <= NOISY_TOLERANCE, f"{mean_noisy:.3f}, echo measurement {expected:.3f} ({source})")
+        test(f"mean noise strength of the noisy clients is between {NOISY_RANGE[0]:g} and {NOISY_RANGE[1]:g}",
+             NOISY_RANGE[0] <= mean_noisy <= NOISY_RANGE[1], f"{mean_noisy:.3f}")
         test("the noisy clients are noisier than the reference clients", mean_noisy > mean_ref + 0.2, f"{mean_noisy:.3f} against {mean_ref:.3f}")
     else:
         test("noise strengths of reference and noisy clients are available", False)

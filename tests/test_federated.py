@@ -5,7 +5,7 @@ import pytest
 from qfedqgt import geometry as geo
 from qfedqgt import sim
 from qfedqgt.experiment import Scenario, build, make_methods, simulate
-from qfedqgt.federated import (LocalBackend, LocalExecutor, RunConfig, between_client_variance,
+from qfedqgt.federated import (LocalBackend, LocalExecutor, RunConfig,
                                efficiency_ratio, fisher_aggregate, random_effects_weights, run_federated)
 from qfedqgt.model import VQC
 
@@ -17,19 +17,10 @@ def test_random_effects_weights_limits():
     assert np.allclose(w0, (1 / s2) / (1 / s2).sum())            # inverse variance
     winf = random_effects_weights(q, s2, 1e12)
     assert np.allclose(winf, q, atol=1e-9)                        # data shares
-    # homogeneous devices and equal shares: uniform weights for every heterogeneity
+    # homogeneous devices and equal shares: uniform weights for every value of zeta2
     assert np.allclose(random_effects_weights(np.full(4, 0.25), np.full(4, 2.0), 0.3), 0.25)
     assert efficiency_ratio(np.full(4, 0.25), np.full(4, 2.0)) == pytest.approx(1.0)
     assert efficiency_ratio(q, s2) > 1.0
-
-
-def test_between_client_variance_recovers_planted_value():
-    rng = np.random.default_rng(0)
-    K, d, tau2 = 400, 5, 2.0
-    sig = rng.uniform(0.5, 3.0, size=K)
-    upd = rng.normal(size=(K, d)) * np.sqrt(tau2 / d) + rng.normal(size=(K, d)) * np.sqrt(sig / d)[:, None]
-    assert between_client_variance(upd, sig) == pytest.approx(tau2, rel=0.15)
-    assert between_client_variance(rng.normal(size=(K, d)) * np.sqrt(sig / d)[:, None], sig) < 0.2
 
 
 def test_fisher_aggregate_mask_falls_back_to_data_shares():

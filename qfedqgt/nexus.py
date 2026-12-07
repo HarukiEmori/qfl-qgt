@@ -3,7 +3,7 @@
 The same program builder serves two runners:
 
 * :class:`NexusExecutor` submits the programs to a Quantinuum device or emulator
-  (``reimei-E`` by default) through Quantinuum Nexus (``qnexus``);
+  (``H2-2E`` by default) through Quantinuum Nexus (``qnexus``);
 * :class:`AerExecutor` runs them on a local noiseless simulator and is used to check
   the program path offline.
 
@@ -32,9 +32,8 @@ import numpy as np
 from . import provenance, sim
 
 __all__ = ["DeviceProfile", "build_program", "program_cost", "AerExecutor", "NexusExecutor", "NexusUnreachable",
-           "incomplete_tables", "redownload_incomplete", "redownloaded", "cancel_jobs", "EMISSION_RATIOS",
-           "NexusJobFatal", "FATAL_EXIT_STATUS", "NexusIncompleteResult",
-           "STALL_EXIT_STATUS", "login_status"]
+           "cancel_jobs", "EMISSION_RATIOS", "NexusJobFatal", "FATAL_EXIT_STATUS", "NexusIncompleteResult",
+           "STALL_EXIT_STATUS"]
 
 STALL_EXIT_STATUS = 75     # exit status of a process that the stall guard of NexusExecutor ended
 
@@ -46,11 +45,10 @@ class NexusUnreachable(RuntimeError):
 class NexusIncompleteResult(RuntimeError):
     """The result of a program holds fewer shots than were requested.
 
-    A result that is read at the moment its job is reported as completed can hold only the first shots
-    (this happened once, with 12 of 100 shots; see the README).  Such a result is never stored: the download is repeated,
-    and if the result stays incomplete the run stops while the job remains re-attachable, so that a later
-    start downloads the result of the same job again.  A stored table with a wrong number of shots is
-    reported in the same way (``scripts/nexus_redownload.py`` repairs it from the job on the service).
+    A result that is read at the moment its job is reported as completed can hold only the first shots.
+    Such a result is never stored: the download is repeated, and if the result stays incomplete the run
+    stops while the job remains re-attachable, so that a later start downloads the result of the same job
+    again.  A stored table with a wrong number of shots is reported in the same way.
     """
 
 
@@ -69,24 +67,9 @@ class NexusJobFatal(RuntimeError):
     """
 
 
-def login_status() -> str:
-    """Whether the stored Nexus login works, as a sentence.  The account is not shown.
-
-    Call this at the start of every task that submits jobs.  If the login has expired, run
-    ``qnx login`` in a terminal (browser authentication) and call the function again.
-    """
-    try:
-        import qnexus as qnx
-
-        qnx.projects.get_all().count()
-    except Exception as exc:
-        return f"Nexus login: NOT valid ({type(exc).__name__}).  Run `qnx login` in a terminal."
-    return "Nexus login: valid"
-
-
 # fractions of the one-qubit and two-qubit gate faults of an emulator that are spontaneous emissions
 # (``p1_emission_ratio`` and ``p2_emission_ratio`` of its error model as listed by the service; results/*/device-info.json)
-EMISSION_RATIOS = {"reimei-E": dict(p1=0.32, p2=0.3), "H2-2E": dict(p1=0.36, p2=0.16)}
+EMISSION_RATIOS = {"H2-2E": dict(p1=0.36, p2=0.16)}
 
 
 @dataclass(frozen=True)
@@ -99,7 +82,7 @@ class DeviceProfile:
     probability of a gate is multiplied by ``gate_scale``, the probability of an emission stays that of the emulator
     with its own error parameters, and the added faults belong to the depolarizing part of the error model.
     """
-    device_name: str = "reimei-E"
+    device_name: str = "H2-2E"
     gate_scale: float = 1.0      # multiplies the one-qubit and two-qubit fault probabilities
     noisy: bool = True
     memory_scaled: bool = True   # True: the memory error is multiplied by ``gate_scale`` as well
@@ -119,8 +102,7 @@ class DeviceProfile:
 
     def key_dict(self) -> dict:
         """Fields that identify the device in the cache keys and in the job log.  ``memory_scaled`` and
-        ``emission_fixed`` are left out while they have their default values, so that the keys of the earlier
-        campaigns are unchanged."""
+        ``emission_fixed`` are listed only when they differ from their default values."""
         out = asdict(self)
         if self.memory_scaled:
             del out["memory_scaled"]
@@ -220,101 +202,6 @@ def job_log(cache_dir: str) -> list:
                 except json.JSONDecodeError:
                     continue
     return out
-
-
-def redownloaded(cache_dir: str) -> list:
-    """Records of the results that were downloaded again after an incomplete first download."""
-    return [r for r in job_log(cache_dir) if r.get("event") == "redownloaded"]
-
-
-def incomplete_tables(cache_dir: str) -> list:
-    """Stored shot tables whose number of shots does not fit the job that produced them.
-
-    Returns ``[dict(job_id, name, key, ref_id, shots_stored, shots_requested), ...]``.  The requested number of
-    shots of a program is ``program_shots`` of its job record; older records list only the distinct shot counts
-    of the job (``shots``), which is enough when all programs of the job have the same count.  For other old
-    records every table must have one of these counts, and the job is checked as a whole: the stored shots
-    times circuits must add up to ``circuit_shots`` (``shots_requested`` is then ``None``).
-    """
-    out = []
-    for rec in job_log(cache_dir):
-        if rec.get("event") != "submitted" or "keys" not in rec:
-            continue
-        keys, refs = rec["keys"], rec.get("ref_ids", [None] * len(rec["keys"]))
-        tables = {}
-        for key in keys:
-            path = os.path.join(cache_dir, key + ".npz")
-            if os.path.exists(path):
-                tables[key] = np.load(path)["shots"].shape
-        shots = rec.get("shots")
-        if "program_shots" in rec:
-            want = dict(zip(keys, rec["program_shots"]))
-        elif isinstance(shots, (int, float)):
-            want = {key: int(shots) for key in keys}
-        elif isinstance(shots, (list, tuple)) and len(shots) == 1:
-            want = {key: int(shots[0]) for key in keys}
-        else:
-            want = None
-        if want is not None:
-            for key, ref in zip(keys, refs):
-                if key in tables and tables[key][0] != want[key]:
-                    out.append(dict(job_id=rec["job_id"], name=rec.get("name"), key=key, ref_id=ref,
-                                    shots_stored=int(tables[key][0]), shots_requested=int(want[key])))
-        else:
-            # every table must have one of the shot counts of the job ...
-            allowed = {int(x) for x in shots} if isinstance(shots, (list, tuple)) else set()
-            bad = {key for key in keys if key in tables and allowed and tables[key][0] not in allowed}
-            # ... and the stored shots times bits (bits = qubits * circuits) must be the number of qubits times circuit_shots
-            if not bad and len(tables) == len(keys) and rec.get("circuit_shots"):
-                total = sum(rows * bits for rows, bits in tables.values())
-                if total % rec["circuit_shots"] or total // rec["circuit_shots"] not in range(1, 65):
-                    bad = set(tables)
-            for key, ref in zip(keys, refs):
-                if key in bad:
-                    out.append(dict(job_id=rec["job_id"], name=rec.get("name"), key=key, ref_id=ref,
-                                    shots_stored=int(tables[key][0]), shots_requested=None))
-    return out
-
-
-def redownload_incomplete(cache_dir: str, qnx=None, log=print) -> list:
-    """Download again the results whose stored tables hold too few shots; no job is submitted.
-
-    For every table of :func:`incomplete_tables` the result of its job is read from the service.  A result
-    with more shots replaces the stored table, the incomplete table is kept in ``<cache>/incomplete/``, and a
-    record ``redownloaded`` is appended to ``jobs.jsonl``.  Returns these records.
-    """
-    todo = incomplete_tables(cache_dir)
-    if not todo:
-        return []
-    if qnx is None:
-        import qnexus as qnx
-    program = provenance.program_info()
-    done = []
-    for item in todo:
-        path = os.path.join(cache_dir, item["key"] + ".npz")
-        stored = np.load(path)["shots"]
-        job = qnx.jobs.get(id=item["job_id"])
-        by_input = {str(r.get_input().id): r for r in qnx.jobs.results(job)}
-        res = by_input[item["ref_id"]].download_result()
-        table = np.asarray(res.get_shots(cbits=program_bits(1, stored.shape[1])), dtype=np.uint8)
-        want = item["shots_requested"]
-        if table.shape[1] != stored.shape[1] or table.shape[0] <= stored.shape[0] or (want is not None and table.shape[0] != want):
-            log(f"job {item['name']}: the service returns {table.shape[0]} shots (stored {stored.shape[0]}, requested {want}); not replaced")
-            continue
-        prefix = bool(np.array_equal(table[:stored.shape[0]], stored))
-        os.makedirs(os.path.join(cache_dir, "incomplete"), exist_ok=True)
-        os.replace(path, os.path.join(cache_dir, "incomplete", item["key"] + ".npz"))
-        _store_table(path, table)
-        rec = dict(event="redownloaded", name=item["name"], job_id=item["job_id"], key=item["key"],
-                   shots_before=int(stored.shape[0]), shots_after=int(table.shape[0]), stored_shots_are_the_first_shots=prefix,
-                   commit=program.get("commit"), modified=bool(program.get("modified")),
-                   time=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
-        with open(os.path.join(cache_dir, "jobs.jsonl"), "a") as f:
-            f.write(json.dumps(rec) + "\n")
-        log(f"job {item['name']}: {rec['shots_before']} -> {rec['shots_after']} shots"
-            + (" (the stored shots are the first shots of the complete result)" if prefix else " (the stored shots differ from the first shots)"))
-        done.append(rec)
-    return done
 
 
 def _wait_ended(rec: dict) -> bool:
@@ -617,13 +504,8 @@ class NexusExecutor(_ProgramExecutor):
             time.sleep(self.poll_interval)
 
     def describe(self) -> dict:
-        out = dict(kind="Quantinuum Nexus", project=self.project_name,
-                   device_profiles=sorted(self._devices), cache=provenance._relative(self.cache_dir))
-        again = redownloaded(self.cache_dir)
-        if again:
-            out["results_downloaded_again"] = [f"{r.get('name')}: {r.get('shots_before')} -> {r.get('shots_after')} shots ({r.get('time')})"
-                                               for r in again]
-        return out
+        return dict(kind="Quantinuum Nexus", project=self.project_name,
+                    device_profiles=sorted(self._devices), cache=provenance._relative(self.cache_dir))
 
     # -- helpers
     def _config(self, device: DeviceProfile):
@@ -900,5 +782,5 @@ class NexusExecutor(_ProgramExecutor):
         if table.shape != expected:
             raise NexusIncompleteResult(
                 f"the stored result {key[:12]} in {provenance._relative(self.cache_dir)} has the shape {table.shape} instead of "
-                f"{expected} (shots, bits); scripts/nexus_redownload.py downloads the result of its job again")
+                f"{expected} (shots, bits)")
         return table.astype(np.int64)

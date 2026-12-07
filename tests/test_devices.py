@@ -1,4 +1,4 @@
-"""Error parameters of the emulators, and their use by the device profiles and by the local model."""
+"""Error parameters of the emulator, and their use by the device profiles and by the local model."""
 import os
 import sys
 
@@ -16,8 +16,6 @@ def test_emission_fixed_profile_uses_the_emission_ratios_of_its_emulator():
     p = DeviceProfile("H2-2E", 600.0, memory_scaled=False, emission_fixed=True).error_params()
     assert p["p1_scale"] == p["p2_scale"] == 600.0 and "memory_scale" not in p
     assert np.isclose(p["p1_emission_ratio"] * 600.0, 0.36) and np.isclose(p["p2_emission_ratio"] * 600.0, 0.16)
-    q = DeviceProfile("reimei-E", 400.0, memory_scaled=False, emission_fixed=True).error_params()
-    assert np.isclose(q["p1_emission_ratio"] * 400.0, 0.32) and np.isclose(q["p2_emission_ratio"] * 400.0, 0.30)
 
 
 def test_emission_fixed_profile_of_an_unknown_emulator_is_refused():
@@ -30,7 +28,6 @@ def test_local_model_has_the_error_parameters_of_the_named_emulator():
     assert (h2.p1, h2.p2, h2.p_meas0, h2.p_meas1, h2.p_init, h2.p_idle) == (3.4e-5, 8.0e-4, 9.0e-4, 1.9e-3, 4.0e-5, 3.7e-4)
     assert (h2.przz_a, h2.przz_b, h2.przz_power) == (1.518, 0.241, 1.0)
     assert np.isclose(h2.p2_at(np.pi / 2), h2.p2)                  # the angle dependence is normalized at the ZZMax angle
-    assert sim.NoiseModel.for_device("reimei-E") == sim.NoiseModel.reimei()
     with pytest.raises(KeyError):
         sim.NoiseModel.for_device("H9-9E")
 
@@ -42,9 +39,6 @@ def test_scenario_builds_its_local_devices_from_its_emulator():
     base = sim.NoiseModel.for_device("H2-2E")
     assert np.isclose(clients[1].device.noise.p2, 450.0 * base.p2) and clients[1].device.noise.p_idle == base.p_idle
     assert clients[1].device.noise.przz_b == base.przz_b and scenario_dict(sc)["device"] == "H2-2E"
-    old = Scenario(name="t", layers=1, gate_scales=(1.0, 2.0), shots=(8, 8))
-    assert build(old, 0)[1][1].device.noise.p2 == 2.0 * sim.NoiseModel.reimei().p2
-    assert "device" not in scenario_dict(old)                      # records of scenarios without the field are unchanged
 
 
 def _runner(tmp_path, monkeypatch):
@@ -71,7 +65,7 @@ def test_runner_uses_the_emulator_of_the_scenario_and_refuses_another(tmp_path, 
     fake, runner, args = _runner(tmp_path, monkeypatch)
     assert S.SCENARIOS["demonstration2"].device == "H2-2E"
     with pytest.raises(SystemExit):
-        runner.main(args + ["--device", "reimei-E"])
+        runner.main(args + ["--device", "H1-1E"])
     assert fake.started == []
     runner.main(args + ["--budget", "1e9"])
     assert fake.started and {c["device_name"] for c in fake.configs} == {"H2-2E"}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Analysis of the demonstration (scenarios ``demonstration`` and ``demonstration2``): accuracies and the check of the update rule.
+"""Analysis of the demonstration (scenario ``demonstration2``): accuracies and the check of the update rule.
 
 Input: the result files ``results/<name>/<scenario>-seed<seed>.npz`` of a campaign of
 ``scripts/run_emulator.py`` (on the emulator, or with ``--backend local`` in the gate-level model).
@@ -25,8 +25,8 @@ Input: the result files ``results/<name>/<scenario>-seed<seed>.npz`` of a campai
    for all features together and for every feature (readout qubit) separately.
 4. Weights of the server and the efficiency of averaging (Theorem 2).
 
-    python scripts/demonstration_summary.py --name demonstration-reimei-E
-    python scripts/demonstration_summary.py --name demonstration-local
+    python scripts/demonstration_summary.py --name demonstration-H2-2E          # demonstration on the emulator
+    python scripts/demonstration_summary.py --name demonstration-H2-2E-local    # the same runs in the gate-level model
 
 Output: ``results/<name>-summary.json`` (compared with the stored file when ``--check`` is given).
 """
@@ -49,7 +49,7 @@ from qfedqgt.experiment import build                      # noqa: E402
 from qfedqgt.federated import _mean_metric                # noqa: E402
 
 METHODS = ("QFedAvg", "QFedFisher", "QFedQGT")
-SCENARIO = "demonstration"        # set by main() to the scenario of the campaign
+SCENARIO = "demonstration2"       # set by main() to the scenario of the campaign
 EPS = 0.05
 
 
@@ -201,7 +201,7 @@ def weights(runs: dict) -> dict:
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--name", default="demonstration-reimei-E", help="campaign folder in results/")
+    ap.add_argument("--name", default="demonstration-H2-2E", help="campaign folder in results/")
     ap.add_argument("--check", action="store_true", help="compare with the stored summary instead of writing it")
     a = ap.parse_args(argv)
     global SCENARIO

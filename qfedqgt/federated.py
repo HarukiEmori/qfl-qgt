@@ -16,9 +16,8 @@ from . import sim
 from .model import VQC
 
 __all__ = ["Request", "LocalBackend", "LocalExecutor", "SharedExecutor", "Client", "Method", "RunConfig", "METHODS",
-           "method_spec", "run_dict", "step_scale", "minibatch_indices", "FIRST_REVISION_SCENARIOS",
-           "run_federated", "random_effects_weights", "between_client_variance", "fisher_aggregate",
-           "efficiency_ratio"]
+           "method_spec", "run_dict", "minibatch_indices", "run_federated", "random_effects_weights",
+           "fisher_aggregate", "efficiency_ratio"]
 
 
 # --------------------------------------------------------------------------- execution
@@ -159,16 +158,14 @@ class Method:
 
     ``precond``: ``"euclid"`` (plain gradient), ``"pure"`` (pure-state quantum natural
     gradient, device independent), ``"bures"`` (natural gradient with the client's own
-    Bures metric) or ``"qgt"`` (natural gradient with the client's own Bures metric,
-    multiplied by the attenuation ``chi`` of the incompatibility ratio; both parts of the
-    mixed-state quantum geometric tensor).
+    Bures metric alone; a comparison for the calibrated step) or ``"qgt"`` (natural gradient
+    with the client's own Bures metric, multiplied by the attenuation ``chi`` of the
+    incompatibility ratio; both parts of the mixed-state quantum geometric tensor).
     ``weights``: ``"data"`` (data shares), ``"shots"`` (data share times shots),
-    ``"fisher"`` (parameter-wise empirical Fisher average), ``"invvar"`` (inverse
-    variance) or ``"re"`` (bias-variance optimal weights with the estimated
-    between-client variance).
-    ``features``: the loss derivative is evaluated at the ``"measured"`` features, at
-    the ``"calibrated"`` features (measured features divided by their attenuation), or at
-    the ``"exact"`` features of the noiseless circuit (a check of the theory only).
+    ``"fisher"`` (parameter-wise empirical Fisher average) or ``"invvar"`` (inverse
+    variance).
+    ``features``: the loss derivative is evaluated at the ``"measured"`` features or at
+    the ``"calibrated"`` features (measured features divided by their attenuation).
     ``attenuation``: source of the attenuation of the features, see below.
     """
     name: str
@@ -190,31 +187,16 @@ METHODS = {
     # variants of QFedQGT: data shares in place of the precisions, and the attenuation of the features from the purity
     "QFedQGT-data": dict(precond="qgt", weights="data", features="calibrated", attenuation="polarization"),
     "QFedQGT-purity": dict(precond="qgt", weights="invvar", features="calibrated", attenuation="purity"),
-    # the same update with the exact loss derivative of the noiseless model (unbiased gradient estimate; used by
-    # scripts/convergence_check.py to test the convergence theorem under its assumptions)
-    "QFedQGT-exact-u": dict(precond="qgt", weights="invvar", features="exact", attenuation="polarization"),
-    "QFedQGT-data-exact-u": dict(precond="qgt", weights="data", features="exact", attenuation="polarization"),
-    # rules of the first revision of the paper (Bures metric without the calibration; see ``FIRST_REVISION_SCENARIOS``)
-    "QFedQGT-r1": dict(precond="bures", weights="re"),
+    # further comparisons: the plain gradient with weights proportional to the numbers of shots, and the natural
+    # gradient with the metric of the noiseless circuit, without the calibration and with data shares
     "QFedAvg-shots": dict(precond="euclid", weights="shots"),
     "QNG+data": dict(precond="pure", weights="data"),
-    "Bures+data": dict(precond="bures", weights="data"),
-    "Euclid+re": dict(precond="euclid", weights="re"),
-    "QFedQGT-invvar": dict(precond="bures", weights="invvar"),
 }
 
-# Scenarios of the first revision.  In their results the name "QFedQGT" denotes the rule of that revision, the natural
-# gradient with the Bures metric and random-effects weights ("QFedQGT-r1"), so that the stored results stay reproducible.
-FIRST_REVISION_SCENARIOS: set = set()          # filled by qfedqgt.scenarios
-FIRST_REVISION_RULES = {"QFedQGT": "QFedQGT-r1"}
 
-
-def method_spec(name: str, scenario: str | None = None) -> dict:
-    """Definition of the rule ``name`` (text after "@" is a label), as used in the results of ``scenario``."""
-    base = name.split("@")[0]
-    if scenario in FIRST_REVISION_SCENARIOS:
-        base = FIRST_REVISION_RULES.get(base, base)
-    return METHODS[base]
+def method_spec(name: str) -> dict:
+    """Definition of the rule ``name`` (text after "@" is a label)."""
+    return METHODS[name.split("@")[0]]
 
 
 @dataclass
@@ -235,17 +217,7 @@ class RunConfig:
                                       # Jacobians, and the minibatches of every client
     lagged: bool = True               # weights of round t use the statistics reported up to round t - 1
     smoothing: float = 0.5            # weight of the newest report in the running (log-domain) variances
-    lr_halflife: float = 0.0          # > 0: the step size of round t is lr / (1 + (t - 1) / lr_halflife)
     balanced: bool = False            # True: a minibatch holds the same number of images of every class
-
-
-SECOND_REVISION_FIELDS = ("metric_fixed", "record_data", "lr_halflife", "balanced")
-SECOND_DESIGN_RUN_FIELDS = ("lr_halflife", "balanced")        # added with the second design of the demonstration
-
-
-def step_scale(cfg: "RunConfig", r: int) -> float:
-    """Factor of the step sizes of all methods in round ``r`` (1 for a constant step size)."""
-    return 1.0 if cfg.lr_halflife <= 0 else 1.0 / (1.0 + (r - 1) / cfg.lr_halflife)
 
 
 def minibatch_indices(y: np.ndarray, batch: int, balanced: bool, rng: np.random.Generator) -> np.ndarray:
@@ -267,43 +239,20 @@ def minibatch_indices(y: np.ndarray, batch: int, balanced: bool, rng: np.random.
     return rng.permutation(idx)
 
 
-def run_dict(cfg: RunConfig, omit=SECOND_REVISION_FIELDS) -> dict:
-    """``cfg`` as a dictionary.  Fields added in the second revision are left out while they have their default
-    values, so that the records of the runs of the first revision are reproduced unchanged.  With
-    ``omit=SECOND_DESIGN_RUN_FIELDS`` only the fields of the second design are left out (records of
-    ``scripts/run_federated.py``)."""
-    from dataclasses import asdict, fields
+def run_dict(cfg: RunConfig) -> dict:
+    """``cfg`` as a dictionary (the entry ``run`` of the summary of a campaign)."""
+    from dataclasses import asdict
 
-    out = asdict(cfg)
-    defaults = {f.name: f.default for f in fields(RunConfig)}
-    for name in omit:
-        if out[name] == defaults[name]:
-            del out[name]
-    return out
+    return asdict(cfg)
 
 
 # --------------------------------------------------------------------------- aggregation rules
-def between_client_variance(updates: np.ndarray, sigma2: np.ndarray, raw: bool = False) -> float:
-    """Moment estimate of the between-client variance tau^2 of the client updates.
-
-    With precisions ``a_k = 1 / sigma_k^2`` and ``Q = sum_k a_k |Delta_k - mean_a|^2``,
-    ``E[Q] = (K - 1) + tau^2 (A - sum_k a_k^2 / A)`` with ``A = sum_k a_k``; ``sigma_k^2``
-    and ``tau^2`` are total (trace) variances of the update vectors.  The estimate is
-    truncated at zero unless ``raw`` is set.
-    """
-    a = 1.0 / np.maximum(sigma2, 1e-300)
-    A = a.sum()
-    mean = (a[:, None] * updates).sum(axis=0) / A
-    Q = float((a * ((updates - mean) ** 2).sum(axis=1)).sum())
-    denom = A - (a ** 2).sum() / A
-    if denom <= 0:
-        return 0.0
-    est = (Q - (len(a) - 1)) / denom
-    return est if raw else max(0.0, est)
-
-
 def random_effects_weights(share: np.ndarray, sigma2: np.ndarray, zeta2: float) -> np.ndarray:
-    """Minimizer of ``zeta^2 chi^2(w || p) + sum_k w_k^2 sigma_k^2`` on the simplex."""
+    """Minimizer of ``zeta^2 chi^2(w || p) + sum_k w_k^2 sigma_k^2`` on the simplex.
+
+    For ``zeta2 = 0`` the weights are proportional to the precisions ``1 / sigma_k^2`` (the rule of the server),
+    and for large ``zeta2`` they tend to the data shares ``p``.
+    """
     w = share / (zeta2 + share * sigma2)
     return w / w.sum()
 
@@ -378,14 +327,10 @@ def _prepare_step(model: VQC, client: Client, st: _ClientState, method: Method, 
     return reqs
 
 
-def _finish_step(model: VQC, client: Client, st: _ClientState, method: Method, cfg: RunConfig,
-                 lr_scale: float = 1.0) -> None:
-    """Turn the measured counts into a local update and into the reported statistics.
-
-    ``lr_scale`` multiplies the step size of the method in this round (:func:`step_scale`).
-    """
+def _finish_step(model: VQC, client: Client, st: _ClientState, method: Method, cfg: RunConfig) -> None:
+    """Turn the measured counts into a local update and into the reported statistics."""
     t = model.template
-    lr = method.lr * lr_scale
+    lr = method.lr
     d, N = t.n_params, t.dim
     Xb, yb, reqs = st.pending["Xb"], st.pending["yb"], st.pending["reqs"]
     B = len(yb)
@@ -416,12 +361,6 @@ def _finish_step(model: VQC, client: Client, st: _ClientState, method: Method, c
             P = P * (st.kappa_hat / st.alpha_hat)
     scale = 1.0 / st.alpha_hat if (method.features == "calibrated" and _needs_purity(method)) else 1.0
     gb, loss = model.per_sample_gradients(reqs[0].counts[0], yb, client.shots, feature_scale=scale)   # (B, d), (B,)
-    if method.features == "exact":
-        # loss derivative of the noiseless model at the exact features (a check of the theory, not a rule for a device):
-        # the gradient estimate is then linear in the measured Jacobian and unbiased under global depolarizing noise
-        _, J = model.per_sample_jacobian(reqs[0].counts[0], B, client.shots)
-        loss, u = model.loss_and_dphi(model.features_exact(Xb, st.theta), yb)
-        gb = np.einsum("bdf,bf->bd", J, u)
     if cfg.record_data:
         st.features, st.jacobian = model.per_sample_jacobian(reqs[0].counts[0], B, client.shots)
     g = gb.mean(axis=0)
@@ -441,10 +380,12 @@ def _aggregate(method: Method, theta: np.ndarray, states: list, share: np.ndarra
                blocks, cfg: RunConfig, memory: dict):
     """Server update of one method.
 
-    For the precision-weighted rules the weights are *predictable*: with ``cfg.lagged`` the
+    For the precision-weighted rule the weights are *predictable*: with ``cfg.lagged`` the
     weights applied in a round are computed from the statistics that the clients reported in
     earlier rounds (running averages kept in ``memory``).  The first round then only collects
-    statistics and leaves the parameters unchanged (calibration round).
+    statistics and leaves the parameters unchanged (calibration round).  The returned ``zeta2``
+    is the parameter of :func:`random_effects_weights` behind the weights of the round: zero for
+    the precision-weighted rule, and undefined for the other rules and in the calibration round.
     """
     deltas = np.array([st.theta - theta for st in states])
     sigma2 = np.array([st.sigma2 for st in states])
@@ -462,28 +403,23 @@ def _aggregate(method: Method, theta: np.ndarray, states: list, share: np.ndarra
         w = share * shots
         w = w / w.sum()
         return theta + cfg.server_lr * (w[:, None] * deltas).sum(axis=0), w, sigma2, zeta2
-    if method.weights not in ("invvar", "re"):
+    if method.weights != "invvar":
         raise ValueError(method.weights)
     s2_now = np.maximum(sigma2, 1e-300)
-    z2_raw = 0.0
-    if method.weights == "re":
-        z2_raw = between_client_variance(deltas, s2_now, raw=True) * (1.0 - float((share ** 2).sum()))
     if cfg.lagged:
         w = memory.get("w")                     # determined before this round
         zeta2 = memory.get("zeta2", np.nan)
         # running statistics -> weights of the next round.  The variances are averaged in the
-        # logarithmic domain and the between-client variance by the median of the untruncated
-        # estimates, which keeps single outliers from changing the weights.
+        # logarithmic domain, which keeps single outliers from changing the weights.
         rho = cfg.smoothing
         log_now = np.log(s2_now)
         memory["log_s2"] = log_now if "log_s2" not in memory else (1 - rho) * memory["log_s2"] + rho * log_now
-        memory.setdefault("z2_raw", []).append(z2_raw)
-        memory["zeta2"] = max(0.0, float(np.median(memory["z2_raw"])))
+        memory["zeta2"] = 0.0
         memory["w"] = random_effects_weights(share, np.exp(memory["log_s2"]), memory["zeta2"])
         if w is None:                           # calibration round: statistics only
             return theta.copy(), share.copy(), sigma2, np.nan
     else:
-        zeta2 = max(0.0, z2_raw)
+        zeta2 = 0.0
         w = random_effects_weights(share, s2_now, zeta2)
     return theta + cfg.server_lr * (w[:, None] * deltas).sum(axis=0), w, sigma2, zeta2
 
@@ -544,7 +480,7 @@ def run_federated(model: VQC, clients: list, methods: list, cfg: RunConfig, thet
             executor.run(reqs)
             for m in methods:
                 for k, client in enumerate(clients):
-                    _finish_step(model, client, states[m.name][k], m, cfg, step_scale(cfg, r))
+                    _finish_step(model, client, states[m.name][k], m, cfg)
         for m in methods:
             sts = states[m.name]
             new_theta, w, sigma2, zeta2 = _aggregate(m, theta[m.name], sts, share, shots, t.blocks, cfg, memory[m.name])

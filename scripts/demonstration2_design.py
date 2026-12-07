@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Design of the second demonstration in the local gate-level model: numbers of shots and of rounds.
+"""Design of the demonstration in the local gate-level model: numbers of shots and of rounds.
 
 The scenario ``demonstration2`` (two reference clients, six noisy clients, minibatch of 8 images, square loss)
 is run for several pairs of shot numbers (shots per circuit of the reference clients, of the noisy clients).

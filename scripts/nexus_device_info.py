@@ -5,7 +5,7 @@ The script reads the public description of the device from Quantinuum Nexus (num
 connectivity, and the parameters of the error model of an emulator or the error rates of the hardware) and
 writes it, with the date, to ``results/<name>/device-info.json``.  It submits nothing.  Requires ``qnx login``.
 
-    python scripts/nexus_device_info.py --device reimei-E --name demonstration-reimei-E
+    python scripts/nexus_device_info.py --name demonstration-H2-2E
 """
 from __future__ import annotations
 
@@ -38,8 +38,8 @@ def describe(device: str) -> dict:
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--device", default="reimei-E")
-    ap.add_argument("--also", nargs="*", default=["reimei"], help="further devices whose description is stored with it")
+    ap.add_argument("--device", default="H2-2E")
+    ap.add_argument("--also", nargs="*", default=["H2-2"], help="further devices whose description is stored with it")
     ap.add_argument("--name", required=True, help="campaign folder in results/")
     a = ap.parse_args(argv)
     out = dict(devices=[describe(d) for d in [a.device] + list(a.also)])

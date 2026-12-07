@@ -35,12 +35,12 @@ def test_record_survives_an_error_and_has_no_local_paths(tmp_path, capsys):
 
 def test_job_summary_reports_devices_times_and_commits():
     rec = provenance.RunRecord(task="t", jobs=[
-        dict(job_id="a", device="reimei-E", error_scale=200.0, programs=2, submitted="2026-11-19T10:00:00+0900",
+        dict(job_id="a", device="H2-2E", error_scale=200.0, programs=2, submitted="2026-11-19T10:00:00+0900",
              completed="2026-11-19T10:05:00+0900", cost=12.5, commit="0123456789abcdef", source="cache"),
-        dict(job_id="b", device="reimei-E", error_scale=1.0, programs=1, submitted="2026-11-19T09:00:00+0900",
+        dict(job_id="b", device="H2-2E", error_scale=1.0, programs=1, submitted="2026-11-19T09:00:00+0900",
              completed="2026-11-19T09:02:00+0900", cost=float("nan"), commit=None, source="submitted")])
     text = rec.text()
-    assert "reimei-E x1, reimei-E x200" in text and "2026-11-19T09:00:00+0900" in text
+    assert "H2-2E x1, H2-2E x200" in text and "2026-11-19T09:00:00+0900" in text
     assert "0123456789" in text and "not recorded" in text and "12.5" in text
 
 

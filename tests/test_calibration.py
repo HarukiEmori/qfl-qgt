@@ -1,4 +1,4 @@
-"""Calibrated natural-gradient step of QFedQGT (second revision) and the bookkeeping around it."""
+"""Calibrated natural-gradient step of QFedQGT and the bookkeeping around it."""
 import os
 import sys
 
@@ -7,10 +7,9 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from qfedqgt import geometry as geo, sim                       # noqa: E402
-from qfedqgt import scenarios as S                             # noqa: E402
 from qfedqgt.experiment import make_methods                    # noqa: E402
 from qfedqgt.federated import (Client, LocalBackend, LocalExecutor, METHODS, RunConfig, _ClientState,   # noqa: E402
-                               _finish_step, _mean_metric, _prepare_step, method_spec, run_dict, run_federated)
+                               _finish_step, _mean_metric, _prepare_step, method_spec, run_federated)
 from qfedqgt.model import VQC                                  # noqa: E402
 
 
@@ -63,8 +62,7 @@ def test_step_of_the_bures_metric_alone_is_longer_by_one_over_chi():
     cfg = RunConfig(batch=len(y), echo_shots=1000, metric_fixed=True, metric_inputs=len(y))
     N = model.template.dim
     p = 0.6
-    # the rule of the first revision evaluates the loss derivative at the measured features; a loss derivative that
-    # does not depend on the features isolates the factor of the preconditioner
+    # the same loss derivative (at the calibrated features) for both steps isolates the factor of the preconditioner
     calibrated, _ = _step(model, X, y, theta, "QFedQGT", p, cfg)
     method = make_methods({"QFedQGT": 1.0})[0]
     bures = type(method)(name="b", precond="bures", weights="invvar", lr=1.0, features="calibrated", attenuation="polarization")
@@ -89,16 +87,9 @@ def test_plain_gradient_is_attenuated():
     assert np.allclose(phi, (1 - p) * phi0, atol=1e-12) and np.allclose(J, (1 - p) * J0, atol=1e-12)
 
 
-def test_rules_of_the_first_revision_keep_their_name_in_its_scenarios():
-    assert method_spec("QFedQGT", "emulator2_iid") == METHODS["QFedQGT-r1"]
-    assert method_spec("QFedQGT@0.1", "shots_and_noise") == METHODS["QFedQGT-r1"]
-    assert method_spec("QFedQGT", "demonstration") == METHODS["QFedQGT"]
+def test_definition_of_the_rule():
     assert method_spec("QFedQGT") == METHODS["QFedQGT"]
-    assert "demonstration" not in __import__("qfedqgt.federated", fromlist=["x"]).FIRST_REVISION_SCENARIOS
     assert METHODS["QFedQGT"] == dict(precond="qgt", weights="invvar", features="calibrated", attenuation="polarization")
-    # run configurations of the first revision are written as before
-    assert "metric_fixed" not in run_dict(S.EMULATOR2_RUN) and "record_data" not in run_dict(S.EMULATOR2_RUN)
-    assert run_dict(S.DEMO_RUN)["metric_fixed"] is True and run_dict(S.DEMO_RUN)["record_data"] is True
 
 
 def test_recorded_data_have_the_documented_shapes():
@@ -116,6 +107,6 @@ def test_recorded_data_have_the_documented_shapes():
     assert np.isfinite(out["QFedQGT"]["alpha_hat"]).all() and np.isnan(out["QFedAvg"]["alpha_hat"]).all()
     # the first round of the precision-weighted rule only collects the reports
     assert np.allclose(out["QFedQGT"]["theta"][1], out["QFedQGT"]["theta"][0])
-    # without the flag the history has the keys of the first revision
+    # without the flag the history does not hold the data of the clients
     plain = run_federated(model, clients, make_methods({"QFedAvg": 0.5}), RunConfig(rounds=1, batch=B), theta, X, y)
     assert "deltas" not in plain["QFedAvg"]

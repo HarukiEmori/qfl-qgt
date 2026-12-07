@@ -4,9 +4,8 @@
 #     scripts/emulator_campaign_after_precheck.sh <pre-check name> <campaign name> [options of the pre-check run]
 #
 # 1. The pre-check run <pre-check name> is executed to its end with scripts/emulator_campaign.sh and
-#    the given options of run_emulator.py (for example: --scenarios emulator2_iid --seeds 900 901
-#    --rounds 1 --no-eval).  Jobs of this run that are already submitted are re-attached, not
-#    submitted again.
+#    the given options of run_emulator.py (for example: --seeds 900 901 --rounds 1 --no-eval).
+#    Jobs of this run that are already submitted are re-attached, not submitted again.
 # 2. Its results are tested with scripts/emulator_precheck.py: all jobs completed, finite results,
 #    and the noise strengths estimated from the echo circuits as expected for the devices.
 # 3. Only if the tests pass, the campaign <campaign name> is started with scripts/emulator_campaign.sh.

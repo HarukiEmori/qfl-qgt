@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Federated training on the Quantinuum emulator: several scenarios and seeds in lockstep.
+"""Federated training of the scenario of the paper: several seeds in lockstep.
 
 Every (scenario, seed) is one federated run of the compared methods.  The runs advance round by
 round together, and the circuits of all runs, clients and methods of a round are submitted at
@@ -12,24 +12,20 @@ Backends
 ``aer``     noiseless Aer simulation of the same packed programs (checks the program path)
 ``nexus``   Quantinuum emulator through Quantinuum Nexus (requires ``qnx login``)
 
-    python scripts/run_emulator.py --backend local --name emulator-local             # prediction of the local model
-    python scripts/run_emulator.py --backend nexus --device reimei-SC --rounds 1 --name emulator-syntax-check
-    python scripts/run_emulator.py --backend nexus --device reimei-E --name emulator-reimei-E
-    python scripts/run_emulator.py --backend nexus --device reimei-E --name emulator-reimei-E-2 --segments 816 --programs-per-job 1
+    python scripts/run_emulator.py --backend nexus --name demonstration-H2-2E          # demonstration on the emulator H2-2E
+    python scripts/run_emulator.py --backend local --name demonstration-H2-2E-local    # the same runs in the gate-level model
+    python scripts/run_emulator.py --backend nexus --name demonstration-H2-2E --cached-only
 
-The seeds of the two campaigns are listed in ``qfedqgt/scenarios.py`` (``EMULATOR_CAMPAIGNS``).
+The scenario and the seeds of the campaigns are listed in ``qfedqgt/scenarios.py``.
 The run is resumable: finished jobs are read from the cache and unfinished jobs are re-attached, so
-the same command continues an interrupted campaign.  A job that was cancelled, or programs whose jobs failed
-three times, end the run with the exit status 76, and ``scripts/emulator_campaign.sh`` then does not
-start it again.  Output in ``results/<name>/``: one ``.npz`` per
+the same command continues an interrupted campaign.  A job that was cancelled, programs whose jobs failed
+three times, or a submission beyond the budget of the campaign end the run with the exit status 76, and
+``scripts/emulator_campaign.sh`` then does not start it again.  Output in ``results/<name>/``: one ``.npz`` per
 run, ``summary.json``, the job log and the shot tables (``cache/``), and the run record
 ``provenance.json`` (which program, when, on which device; shown when the script ends).
 
 With ``--cached-only`` the script never submits a job.  It replays the campaign from the cache and compares
-the outcome with the stored result files.  With ``--cached-only --rewrite`` it writes the result files anew
-instead (used after a result of the cache was replaced, see ``scripts/nexus_redownload.py``): the duration
-and the charged cost of the stored summary are kept, the record ``provenance.json`` of the run on the device
-is kept, and the record of the rewriting run is ``provenance-rewrite.json``.
+the outcome with the stored result files.
 """
 from __future__ import annotations
 
@@ -64,39 +60,26 @@ def eval_indices(y: np.ndarray, n_classes: int, per_class: int, block: int = 0) 
     return np.sort(np.concatenate(out))
 
 
-def changed_arrays(path: str, arrays: dict) -> list:
-    """Names of the arrays that differ from the stored file ``path`` (all names if the file does not exist)."""
-    if not os.path.exists(path):
-        return sorted(arrays)
-    stored = np.load(path)
-    out = sorted(set(stored.files) ^ set(arrays))
-    for key, val in arrays.items():
-        val = np.asarray(val)
-        if key in stored.files and not np.array_equal(stored[key], val, equal_nan=val.dtype.kind == "f"):
-            out.append(key)
-    return sorted(out)
-
-
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--scenarios", nargs="+", default=None, choices=sorted(S.SCENARIOS),
-                    help="scenarios of the runs (default: those of the experiment that the campaign belongs to)")
+                    help="scenarios of the runs (default: the scenario of the demonstration)")
     ap.add_argument("--seeds", nargs="+", type=int, default=None,
-                    help="seeds of the runs (default: the seeds stored with the campaign, else those of the first campaign)")
+                    help="seeds of the runs (default: the seeds stored with the campaign, else those of the demonstration)")
     ap.add_argument("--methods", nargs="+", default=list(METHODS))
     ap.add_argument("--backend", default="local", choices=["local", "aer", "nexus"])
     ap.add_argument("--device", default=None, help="Nexus device (default: the emulator of the scenarios)")
     ap.add_argument("--project", default="QFedQGT", help="Nexus project name")
-    ap.add_argument("--name", default=None, help="results sub-directory (default: emulator-<backend or device>)")
+    ap.add_argument("--name", required=True, help="results sub-directory of the campaign")
     ap.add_argument("--rounds", type=int, default=None, help="override the number of rounds (for tests)")
     ap.add_argument("--segments", type=int, default=None,
-                    help="circuits packed into one program (default: the value stored with the campaign, else that of the experiment)")
+                    help="circuits packed into one program (default: the value stored with the campaign, else that of the scenario)")
     ap.add_argument("--no-eval", action="store_true", help="skip the evaluation of the final models on the device")
     ap.add_argument("--eval-inputs", type=int, default=None,
                     help="test images used for the evaluation on the device (the same number from every class; "
-                         "default: the value of the experiment)")
+                         "default: the value of the scenario)")
     ap.add_argument("--programs-per-job", type=int, default=None,
-                    help="programs of one Nexus job (default: the value of the experiment)")
+                    help="programs of one Nexus job (default: the value of the scenario)")
     ap.add_argument("--segments-schedule", nargs="*", default=[], metavar="CALL:SEGMENTS",
                     help="change of the packing during a campaign: from the given execution step on (1-based; one step "
                          "per round, then the evaluation), programs hold SEGMENTS circuits")
@@ -105,20 +88,15 @@ def main(argv=None) -> None:
     ap.add_argument("--timeout", type=float, default=12 * 3600.0,
                     help="seconds to wait for one job; a job that is still queued or running then stays attached, and the next start waits for it again")
     ap.add_argument("--budget", type=float, default=None,
-                    help="upper limit of the credits (HQC) of all jobs of the campaign (default: that of the experiment)")
+                    help="upper limit of the credits (HQC) of all jobs of the campaign (default: that of the scenario)")
     ap.add_argument("--stall-timeout", type=float, default=600.0,
                     help="seconds without an answer to a request after which the process ends with status 75, so that "
                          "scripts/emulator_campaign.sh starts it again (0: never)")
     ap.add_argument("--cached-only", action="store_true", help="never submit a job; fail if a result is not in the cache")
-    ap.add_argument("--rewrite", action="store_true",
-                    help="with --cached-only: write the result files anew from the cache instead of comparing them "
-                         "with the stored files")
     a = ap.parse_args(argv)
-    if a.rewrite and not a.cached_only:
-        ap.error("--rewrite requires --cached-only")
-    compare = a.cached_only and not a.rewrite          # a replay that compares with the stored result files
+    compare = a.cached_only          # a replay that compares with the stored result files
 
-    name = a.name or ("emulator-" + ((a.device or "nexus") if a.backend == "nexus" else a.backend))
+    name = a.name
     out_dir = os.path.join(ROOT, "results", name)
     os.makedirs(out_dir, exist_ok=True)
     # the settings of a campaign (seeds and packing) are stored with its results, so that the same command
@@ -180,7 +158,7 @@ def main(argv=None) -> None:
         lrs = {m: S.learning_rates(sc_name)[m] for m in a.methods}
         factory = device_factory
         if device_factory is not None and a.backend == "nexus" and (not sc.memory_scaled or sc.emission_fixed):
-            # devices whose multiplier scales the gate faults only (second design of the demonstration)
+            # devices whose multiplier scales the gate faults only
             factory = lambda scale, role, k, _f=device_factory, _sc=sc: _f(                                # noqa: E731
                 scale, role, k, memory_scaled=_sc.memory_scaled, emission_fixed=_sc.emission_fixed)
         model, clients, theta0, ds, eval_device = build(sc, seed, device_factory=factory)
@@ -203,11 +181,7 @@ def main(argv=None) -> None:
 
     with provenance.record_run("federated training of several runs in lockstep", entry="scripts/run_emulator.py",
                                executor=executor, backend=backend, parameters=parameters,
-                               save_to=os.path.join(out_dir, "provenance-rewrite.json") if a.rewrite else out_dir,
-                               replay=compare) as rec:
-        if a.rewrite:
-            rec.notes.append("the result files were written anew from the cache; nothing was submitted, and the record "
-                             "of the run on the device is provenance.json")
+                               save_to=out_dir, replay=compare) as rec:
         shared = SharedExecutor(executor, parties=len(setups), separate=a.separate_runs)
         results, errors = [None] * len(setups), [None] * len(setups)
         t0 = time.time()
@@ -227,7 +201,7 @@ def main(argv=None) -> None:
                               + f"  ({time.time() - t0:.0f} s)", flush=True)
 
             try:
-                results[i] = run_federated(s["model"], s["clients"], make_methods(s["lrs"], scenario=s["scenario"]),
+                results[i] = run_federated(s["model"], s["clients"], make_methods(s["lrs"]),
                                            s["cfg"], s["theta0"],
                                            s["ds"].X_test, s["ds"].y_test, shared.view(i), None, on_round=on_round)
             except BaseException as exc:          # reported after all threads have stopped
@@ -271,7 +245,7 @@ def main(argv=None) -> None:
             executor.run(reqs)
 
         # -- output (a replay from the cache compares with the stored files instead of overwriting them)
-        outcomes, changes = [], []
+        outcomes = []
         summary = dict(name=name, backend=a.backend, device=a.device if a.backend == "nexus" else a.backend,
                        tail=tail, methods=a.methods, runs=[], seconds=time.time() - t0)
         for i, s in enumerate(setups):
@@ -293,8 +267,6 @@ def main(argv=None) -> None:
                                        accuracy_noiseless=float(np.mean(h["acc_exact"][-tail:])),
                                        loss_noiseless=float(np.mean(h["loss_exact"][-tail:])))
             path = os.path.join(out_dir, f"{s['scenario']}-seed{s['seed']}.npz")
-            if a.rewrite:
-                changes.append((os.path.basename(path), changed_arrays(path, flat)))
             outcomes.append(provenance.write_arrays(path, flat, replay=compare))
             rec.outputs.append(path)
             row["scenario_definition"] = scenario_dict(s["sc"])
@@ -307,30 +279,10 @@ def main(argv=None) -> None:
                                 n_programs=getattr(executor, "n_programs", None),
                                 cost_formula_hqc=getattr(executor, "cost_estimate", None),
                                 cost_charged_hqc=getattr(executor, "cost_charged", None))
-        if a.backend == "nexus":
-            from qfedqgt.nexus import redownloaded
-
-            again = [dict(job=r.get("name"), shots_before=r.get("shots_before"), shots_after=r.get("shots_after"),
-                          time=r.get("time")) for r in redownloaded(os.path.join(out_dir, "cache"))]
-            if again:           # results of the cache that were first stored with too few shots (scripts/nexus_redownload.py)
-                summary["results_downloaded_again"] = again
         path = os.path.join(out_dir, "summary.json")
-        if a.rewrite and os.path.exists(path):
-            # the duration and the charged cost describe the run on the device and do not follow from the cache
-            with open(path) as f:
-                stored_summary = json.load(f)
-            summary["seconds"] = stored_summary.get("seconds", summary["seconds"])
-            summary["usage"]["cost_charged_hqc"] = stored_summary.get("usage", {}).get("cost_charged_hqc")
         outcomes.append(provenance.write_json(path, summary, replay=compare, ignore=("seconds", "cost_charged_hqc")))
         rec.outputs.append(path)
-        if a.rewrite:
-            for name_, keys in changes:
-                if keys:
-                    print(f"written anew from the cache: {name_} changed ({', '.join(keys)})", flush=True)
-            n_changed = sum(1 for _, keys in changes if keys)
-            print(f"written anew from the cache: {len(outcomes)} result files, {n_changed} of the {len(changes)} "
-                  "files of the runs changed", flush=True)
-        elif a.cached_only:
+        if a.cached_only:
             n_same = sum(1 for o in outcomes if o == "reproduced")
             print(f"replay from the cache: {n_same} of {len(outcomes)} stored result files are reproduced"
                   + ("" if n_same == len(outcomes) else f" ({len(outcomes) - n_same} written or different)"), flush=True)
@@ -339,7 +291,7 @@ def main(argv=None) -> None:
 def cli(argv=None) -> None:
     """``main`` with the exit status of a run that must not be started again automatically.
 
-    A cancelled job, or programs whose jobs failed repeatedly, raise ``NexusJobFatal``; the process then
+    A cancelled job, programs whose jobs failed repeatedly, or a submission beyond the budget raise ``NexusJobFatal``; the process then
     ends with ``FATAL_EXIT_STATUS`` and ``scripts/emulator_campaign.sh`` does not restart the campaign.
     """
     try:

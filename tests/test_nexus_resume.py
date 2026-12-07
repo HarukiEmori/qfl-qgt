@@ -130,7 +130,7 @@ def test_submit_cache_and_reattach(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "qnexus", fake)
     from qfedqgt.nexus import DeviceProfile, NexusExecutor
 
-    device = DeviceProfile("reimei-E", 40.0)
+    device = DeviceProfile("H2-2E", 40.0)
     cache = str(tmp_path / "cache")
 
     # 1. a complete run: one job with three programs (five circuits, two per program)
@@ -147,7 +147,7 @@ def test_submit_cache_and_reattach(tmp_path, monkeypatch):
 
     # the job is recorded with the commit of the program that submitted it
     assert len(ex.job_records) == 1 and ex.job_records[0]["source"] == "submitted"
-    assert ex.job_records[0]["device"] == "reimei-E" and ex.job_records[0]["error_scale"] == 40.0
+    assert ex.job_records[0]["device"] == "H2-2E" and ex.job_records[0]["error_scale"] == 40.0
     assert "commit" in ex.job_records[0] and ex.job_records[0]["completed"]
 
     # 2. a second run with the same inputs uses the cache, submits nothing, and does not connect to Nexus
@@ -161,7 +161,7 @@ def test_submit_cache_and_reattach(tmp_path, monkeypatch):
     assert ex2.job_records[0]["source"] == "cache"
 
     # 3. an interrupted run: the job is submitted but never collected
-    device3 = DeviceProfile("reimei-E", 80.0)
+    device3 = DeviceProfile("H2-2E", 80.0)
     ex3 = NexusExecutor("test", cache, segments=2)
     t3, reqs3 = _requests(device3)
     rows = np.concatenate([r.A for r in reqs3], axis=0)
@@ -177,7 +177,7 @@ def test_submit_cache_and_reattach(tmp_path, monkeypatch):
     assert reqs4[0].counts.shape == (1, 3, t3.dim)
 
     # 5. if the job cannot be retrieved, its programs are submitted again
-    device5 = DeviceProfile("reimei-E", 120.0)
+    device5 = DeviceProfile("H2-2E", 120.0)
     ex5 = NexusExecutor("test", cache, segments=2)
     t5, reqs5 = _requests(device5)
     ex5._submit(device5, [(t5, ch, reqs5[0].shots) for ch in chunks], "lost")
@@ -190,7 +190,7 @@ def test_submit_cache_and_reattach(tmp_path, monkeypatch):
 
 
     # 6. a job that ends in an error is recorded as failed and is not re-attached by the next run
-    device7 = DeviceProfile("reimei-E", 160.0)
+    device7 = DeviceProfile("H2-2E", 160.0)
     ex7 = NexusExecutor("test", cache, segments=2)
     t7, reqs7 = _requests(device7)
     handle = ex7._submit(device7, [(t7, ch, reqs7[0].shots) for ch in chunks], "broken")
@@ -214,7 +214,7 @@ def test_requests_of_one_device_form_one_job_with_their_own_shots(tmp_path, monk
     rng = np.random.default_rng(0)
     A = t.angles(rng.uniform(-1, 1, size=(5, t.n_data)), rng.uniform(-1, 1, size=t.n_params))
     E = e.angles(rng.uniform(-1, 1, size=(3, t.n_data)), rng.uniform(-1, 1, size=t.n_params))
-    clean, noisy = DeviceProfile("reimei-E", 1.0), DeviceProfile("reimei-E", 300.0)
+    clean, noisy = DeviceProfile("H2-2E", 1.0), DeviceProfile("H2-2E", 300.0)
     reqs = [Request(clean, t, A[:3], 10, tag="grad"), Request(noisy, t, A[3:], 1, tag="grad"),
             Request(clean, e, E[:1], 5, tag="echo"), Request(noisy, e, E[1:], 5, tag="echo")]
     ex = NexusExecutor("test", str(tmp_path / "cache"), segments=2)
@@ -235,7 +235,7 @@ def test_programs_of_a_group_do_not_depend_on_the_other_groups(tmp_path, monkeyp
     t = sim.layered_ansatz(2, 1)
     rng = np.random.default_rng(0)
     A = t.angles(rng.uniform(-1, 1, size=(7, t.n_data)), rng.uniform(-1, 1, size=t.n_params))
-    device = DeviceProfile("reimei-E", 300.0)
+    device = DeviceProfile("H2-2E", 300.0)
     cache = str(tmp_path / "cache")
     ex = NexusExecutor("test", cache, segments=4)
     ex.run([Request(device, t, A[:3], 2, group=0)])
@@ -257,7 +257,7 @@ def test_segments_schedule_keeps_the_programs_of_earlier_calls(tmp_path, monkeyp
     t = sim.layered_ansatz(2, 1)
     rng = np.random.default_rng(0)
     A = t.angles(rng.uniform(-1, 1, size=(8, t.n_data)), rng.uniform(-1, 1, size=t.n_params))
-    device = DeviceProfile("reimei-E", 300.0)
+    device = DeviceProfile("H2-2E", 300.0)
     cache = str(tmp_path / "cache")
     ex = NexusExecutor("test", cache, segments=2)
     ex.run([Request(device, t, A, 2)])                      # call 1: four programs of two circuits
@@ -274,7 +274,7 @@ def test_cached_only_never_submits(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "qnexus", fake)
     from qfedqgt.nexus import DeviceProfile, NexusExecutor
 
-    device = DeviceProfile("reimei-E", 300.0)
+    device = DeviceProfile("H2-2E", 300.0)
     cache = str(tmp_path / "cache")
     t, reqs = _requests(device)
     with pytest.raises(RuntimeError, match="not in the cache"):
@@ -292,7 +292,7 @@ def test_unreachable_service_keeps_the_jobs_reattachable(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "qnexus", fake)
     from qfedqgt.nexus import DeviceProfile, NexusExecutor, NexusUnreachable
 
-    device = DeviceProfile("reimei-E", 40.0)
+    device = DeviceProfile("H2-2E", 40.0)
     cache = str(tmp_path / "cache")
     ex = NexusExecutor("test", cache, segments=2, poll_interval=0.0, max_poll_failures=2)
     t, reqs = _requests(device)
@@ -326,7 +326,7 @@ def test_programs_that_fail_repeatedly_stop_the_run_for_good(tmp_path, monkeypat
     monkeypatch.setitem(sys.modules, "qnexus", fake)
     from qfedqgt.nexus import DeviceProfile, NexusExecutor, NexusJobFatal
 
-    device = DeviceProfile("reimei-E", 200.0)
+    device = DeviceProfile("H2-2E", 200.0)
     cache = str(tmp_path / "cache")
     fake.default_state = "ERROR"                       # every job of these programs ends in an error
     kinds = []
@@ -342,7 +342,7 @@ def test_programs_that_fail_repeatedly_stop_the_run_for_good(tmp_path, monkeypat
     # other programs are not affected by the failures of these programs
     fake.default_state = "COMPLETED"
     ex = NexusExecutor("test", cache, segments=2, max_job_failures=3)
-    _, other = _requests(DeviceProfile("reimei-E", 210.0))
+    _, other = _requests(DeviceProfile("H2-2E", 210.0))
     ex.run(other)
     assert other[0].counts.shape[1] == 3
 
@@ -355,7 +355,7 @@ def test_a_cancelled_job_stops_the_run_for_good(tmp_path, monkeypatch):
     for state in ("CANCELLED", "TERMINATED", "DEPLETED"):
         fake.default_state = state
         ex = NexusExecutor("test", str(tmp_path / state), segments=2)
-        _, reqs = _requests(DeviceProfile("reimei-E", 220.0))
+        _, reqs = _requests(DeviceProfile("H2-2E", 220.0))
         with pytest.raises(NexusJobFatal):
             ex.run(reqs)                                # the first cancelled job already ends the run
     assert len(fake.started) == 3
@@ -430,9 +430,9 @@ def test_an_incomplete_result_is_downloaded_again(tmp_path, monkeypatch):
     fake = FakeQnx()
     fake.pattern = True
     monkeypatch.setitem(sys.modules, "qnexus", fake)
-    from qfedqgt.nexus import DeviceProfile, NexusExecutor, incomplete_tables
+    from qfedqgt.nexus import DeviceProfile, NexusExecutor
 
-    device = DeviceProfile("reimei-E", 40.0)
+    device = DeviceProfile("H2-2E", 40.0)
     cache = str(tmp_path / "cache")
     ex = NexusExecutor("test", cache, segments=2, io_threads=1, download_retry_delay=0.0)
     _, reqs = _requests(device)
@@ -444,7 +444,7 @@ def test_an_incomplete_result_is_downloaded_again(tmp_path, monkeypatch):
     assert [(e["shots_returned"], e["shots_requested"], e["attempt"]) for e in short] == [(2, 6, 1), (2, 6, 2)]
     assert [e["event"] for e in events if e["event"] != "incomplete-result"] == ["submitted", "completed"]
     assert events[0]["program_shots"] == [6, 6, 6]
-    assert incomplete_tables(cache) == [] and len(fake.started) == 1
+    assert len(fake.started) == 1
 
 
 def test_a_result_that_stays_incomplete_is_not_stored_and_its_job_stays_attachable(tmp_path, monkeypatch):
@@ -453,7 +453,7 @@ def test_a_result_that_stays_incomplete_is_not_stored_and_its_job_stays_attachab
     monkeypatch.setitem(sys.modules, "qnexus", fake)
     from qfedqgt.nexus import DeviceProfile, NexusExecutor, NexusIncompleteResult
 
-    device = DeviceProfile("reimei-E", 40.0)
+    device = DeviceProfile("H2-2E", 40.0)
     cache = str(tmp_path / "cache")
     ex = NexusExecutor("test", cache, segments=2, io_threads=1, download_attempts=3, download_retry_delay=0.0)
     _, reqs = _requests(device)
@@ -475,40 +475,24 @@ def test_a_result_that_stays_incomplete_is_not_stored_and_its_job_stays_attachab
     assert [e["event"] for e in _events(cache)][-2:] == ["reattached", "completed"]
 
 
-def test_a_stored_table_with_too_few_shots_is_reported_and_repaired(tmp_path, monkeypatch):
-    import importlib.util
-
+def test_a_stored_table_with_too_few_shots_is_refused(tmp_path, monkeypatch):
     fake = FakeQnx()
     fake.pattern = True
     monkeypatch.setitem(sys.modules, "qnexus", fake)
-    from qfedqgt.nexus import DeviceProfile, NexusExecutor, NexusIncompleteResult, incomplete_tables, redownload_incomplete
+    from qfedqgt.nexus import DeviceProfile, NexusExecutor, NexusIncompleteResult
 
-    device = DeviceProfile("reimei-E", 40.0)
+    device = DeviceProfile("H2-2E", 40.0)
     cache = str(tmp_path / "cache")
     ex = NexusExecutor("test", cache, segments=2)
     _, reqs = _requests(device)
     ex.run(reqs)
-    assert incomplete_tables(cache) == []
 
-    # a table that holds only the first two shots, as a download right after the completion of the job stored it
+    # a table that holds only the first two shots
     record = _events(cache)[0]
     key = record["keys"][1]
     path = os.path.join(cache, key + ".npz")
     full = np.load(path)["shots"]
     np.savez_compressed(path, shots=full[:2])
-    found = incomplete_tables(cache)
-    assert [(i["key"], i["shots_stored"], i["shots_requested"], i["job_id"]) for i in found] == [(key, 2, 6, record["job_id"])]
-
-    # records written before the shots of every program were logged are checked through the shots of the job
-    lines = open(os.path.join(cache, "jobs.jsonl")).read().splitlines()
-    old = dict(json.loads(lines[0]))
-    del old["program_shots"]
-    for shots in ([6], 6):
-        with open(os.path.join(cache, "jobs.jsonl"), "w") as f:
-            f.write("\n".join([json.dumps(dict(old, shots=shots))] + lines[1:]) + "\n")
-        assert [(i["key"], i["shots_stored"], i["shots_requested"]) for i in incomplete_tables(cache)] == [(key, 2, 6)]
-    with open(os.path.join(cache, "jobs.jsonl"), "w") as f:
-        f.write("\n".join(lines) + "\n")
 
     # the executor refuses the table, and submits nothing in its place
     ex2 = NexusExecutor("test", cache, segments=2)
@@ -517,115 +501,29 @@ def test_a_stored_table_with_too_few_shots_is_reported_and_repaired(tmp_path, mo
         ex2.run(reqs2)
     assert len(fake.started) == 1
 
-    # the command-line check reports it without a connection ...
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    spec = importlib.util.spec_from_file_location("nexus_redownload_cli", os.path.join(root, "scripts", "nexus_redownload.py"))
-    cli = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(cli)
-    assert cli.main(["--cache", cache]) == 1 and fake.fetched == []
 
-    # ... and the repair reads the result of the same job again
-    done = redownload_incomplete(cache, qnx=fake, log=lambda *a: None)
-    assert [(r["shots_before"], r["shots_after"], r["stored_shots_are_the_first_shots"]) for r in done] == [(2, 6, True)]
-    assert fake.fetched == [record["job_id"]] and len(fake.started) == 1
-    assert np.array_equal(np.load(path)["shots"], full)
-    assert np.array_equal(np.load(os.path.join(cache, "incomplete", key + ".npz"))["shots"], full[:2])
-    assert incomplete_tables(cache) == [] and cli.main(["--cache", cache]) == 0
-    assert redownload_incomplete(cache, qnx=fake) == []                       # nothing is left to repair
-
-    ex3 = NexusExecutor("test", cache, segments=2)
-    _, reqs3 = _requests(device)
-    ex3.run(reqs3)
-    assert np.array_equal(reqs3[0].counts, reqs[0].counts) and np.array_equal(reqs3[1].counts, reqs[1].counts)
-    again = ex3.describe()["results_downloaded_again"]
-    assert len(again) == 1 and "2 -> 6 shots" in again[0]
-    assert len(fake.started) == 1 and ex3.qnx is None
-
-
-def test_a_result_that_is_still_incomplete_is_not_used_for_a_repair(tmp_path, monkeypatch):
-    fake = FakeQnx()
-    fake.pattern = True
-    monkeypatch.setitem(sys.modules, "qnexus", fake)
-    from qfedqgt.nexus import DeviceProfile, NexusExecutor, incomplete_tables, redownload_incomplete
-
-    cache = str(tmp_path / "cache")
-    ex = NexusExecutor("test", cache, segments=2)
-    _, reqs = _requests(DeviceProfile("reimei-E", 40.0))
-    ex.run(reqs)
-    key = _events(cache)[0]["keys"][0]
-    path = os.path.join(cache, key + ".npz")
-    full = np.load(path)["shots"]
-    np.savez_compressed(path, shots=full[:2])
-    fake.partial, fake.partial_rows = 1, 4             # the service returns 4 of the 6 shots
-    messages = []
-    assert redownload_incomplete(cache, qnx=fake, log=messages.append) == []
-    assert np.array_equal(np.load(path)["shots"], full[:2]) and not os.path.exists(os.path.join(cache, "incomplete"))
-    assert len(incomplete_tables(cache)) == 1 and "not replaced" in messages[0]
-
-
-def test_rewrite_from_the_cache_after_a_repair(tmp_path, monkeypatch, capsys):
+def test_replay_from_the_cache_reproduces_the_stored_result_files(tmp_path, monkeypatch, capsys):
     import importlib.util
 
     fake = FakeQnx()
     fake.pattern = True
     monkeypatch.setitem(sys.modules, "qnexus", fake)
-    from qfedqgt.nexus import NexusIncompleteResult, redownload_incomplete
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    spec = importlib.util.spec_from_file_location("run_emulator_rewrite", os.path.join(root, "scripts", "run_emulator.py"))
+    spec = importlib.util.spec_from_file_location("run_emulator_replay", os.path.join(root, "scripts", "run_emulator.py"))
     runner = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(runner)
     monkeypatch.setattr(runner, "ROOT", str(tmp_path))
-    args = ["--backend", "nexus", "--name", "tiny", "--scenarios", "emulator2_iid", "--seeds", "900", "--rounds", "1",
+    args = ["--backend", "nexus", "--name", "tiny", "--scenarios", "demonstration2", "--seeds", "900", "--rounds", "1",
             "--eval-inputs", "4", "--stall-timeout", "0"]
-    out = os.path.join(str(tmp_path), "results", "tiny")
-    cache = os.path.join(out, "cache")
 
-    # 1. the run on the (stand-in) device
+    # the run on the (stand-in) device
     runner.main(args)
     n_jobs = len(fake.started)
-    run_file = os.path.join(out, "emulator2_iid-seed900.npz")
-    first = {k: v for k, v in np.load(run_file).items()}
-    record = open(os.path.join(out, "provenance.json")).read()
-    assert n_jobs > 0 and "results_downloaded_again" not in json.load(open(os.path.join(out, "summary.json")))
-    with pytest.raises(SystemExit):
-        runner.main(args + ["--rewrite"])                         # --rewrite requires --cached-only
-
-    # 2. the state after an incomplete download of the evaluation result: a table with 12 of the 100 shots, and
-    #    result files that were computed with it
-    evaluation = [e for e in _events(cache) if e["event"] == "submitted" and e["program_shots"] == [100]]
-    assert len(evaluation) == 1
-    path = os.path.join(cache, evaluation[0]["keys"][0] + ".npz")
-    np.savez_compressed(path, shots=np.load(path)["shots"][:12])
-    stale = dict(first)
-    stale["QFedAvg/acc_device"] = np.full_like(first["QFedAvg/acc_device"], -1.0)     # a value that no accuracy has
-    np.savez_compressed(run_file, **stale)
-    summary = json.load(open(os.path.join(out, "summary.json")))
-    summary["seconds"], summary["usage"]["cost_charged_hqc"] = 123.0, 45.6
-    summary["runs"][0]["final"]["QFedAvg"]["accuracy_device"] = -1.0
-    with open(os.path.join(out, "summary.json"), "w") as f:
-        json.dump(summary, f)
-    with pytest.raises(NexusIncompleteResult):
-        runner.main(args + ["--cached-only"])                     # the executor refuses the incomplete table
-
-    # 3. repair of the cache, and the result files written anew from it; nothing is submitted
-    assert len(redownload_incomplete(cache, qnx=fake, log=lambda *a: None)) == 1
+    assert n_jobs > 0
     capsys.readouterr()
-    runner.main(args + ["--cached-only", "--rewrite"])
-    text = capsys.readouterr().out
-    assert "emulator2_iid-seed900.npz changed (QFedAvg/acc_device)" in text and "1 of the 1 files of the runs changed" in text
-    again = {k: v for k, v in np.load(run_file).items()}
-    assert set(again) == set(first) and all(np.array_equal(again[k], first[k], equal_nan=first[k].dtype.kind == "f") for k in first)
-    summary = json.load(open(os.path.join(out, "summary.json")))
-    assert summary["seconds"] == 123.0 and summary["usage"]["cost_charged_hqc"] == 45.6      # kept from the run on the device
-    assert summary["runs"][0]["final"]["QFedAvg"]["accuracy_device"] == pytest.approx(float(first["QFedAvg/acc_device"].mean()))
-    assert [(r["shots_before"], r["shots_after"]) for r in summary["results_downloaded_again"]] == [(12, 100)]
-    assert open(os.path.join(out, "provenance.json")).read() == record                       # the record of the run is kept
-    rewrite = json.load(open(os.path.join(out, "provenance-rewrite.json")))
-    assert any("written anew from the cache" in note for note in rewrite["notes"])
-    assert len(fake.started) == n_jobs
 
-    # 4. a replay now reproduces the stored result files
+    # a replay reproduces the stored result files and submits nothing
     runner.main(args + ["--cached-only"])
     assert "2 of 2 stored result files are reproduced" in capsys.readouterr().out
     assert len(fake.started) == n_jobs
@@ -636,7 +534,7 @@ def test_a_job_still_queued_when_the_waiting_time_ends_stays_attachable(tmp_path
     monkeypatch.setitem(sys.modules, "qnexus", fake)
     from qfedqgt.nexus import DeviceProfile, NexusExecutor
 
-    device = DeviceProfile("reimei-E", 40.0)
+    device = DeviceProfile("H2-2E", 40.0)
     cache = str(tmp_path / "cache")
     fake.default_state = "QUEUED"
     kinds = []
@@ -685,7 +583,7 @@ def test_a_job_recorded_as_failed_by_an_ended_wait_is_collected_once_it_has_comp
     monkeypatch.setitem(sys.modules, "qnexus", fake)
     from qfedqgt.nexus import DeviceProfile, NexusExecutor
 
-    device = DeviceProfile("reimei-E", 40.0)
+    device = DeviceProfile("H2-2E", 40.0)
     cache, (first, second, third) = _log_with_ended_waits(tmp_path, device)
     fake.states.update({second: "QUEUED", third: "QUEUED"})      # the first job has completed in the meantime
     n_started = len(fake.started)
@@ -709,7 +607,7 @@ def test_ended_waits_do_not_count_as_failures_of_the_programs(tmp_path, monkeypa
     monkeypatch.setitem(sys.modules, "qnexus", fake)
     from qfedqgt.nexus import DeviceProfile, NexusExecutor
 
-    device = DeviceProfile("reimei-E", 40.0)
+    device = DeviceProfile("H2-2E", 40.0)
     cache, (first, second, third) = _log_with_ended_waits(tmp_path, device)
     fake.broken.add(first)                                        # the first job ends in an error
     fake.states.update({second: "QUEUED", third: "QUEUED"})
@@ -725,7 +623,7 @@ def test_a_cancellation_is_recorded_and_the_cancelled_job_is_not_attached(tmp_pa
     monkeypatch.setitem(sys.modules, "qnexus", fake)
     from qfedqgt.nexus import DeviceProfile, NexusExecutor, cancel_jobs
 
-    device = DeviceProfile("reimei-E", 40.0)
+    device = DeviceProfile("H2-2E", 40.0)
     cache, (first, second) = _log_with_ended_waits(tmp_path, device, n_jobs=2)
     fake.states[first] = "QUEUED"
     done = cancel_jobs(cache, [first], reason="superseded by a later job", qnx=fake)

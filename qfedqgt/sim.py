@@ -110,7 +110,7 @@ def entangling_pairs(n: int, entangler: str = "linear") -> list:
     ``"center"``: the chain executed from its central pair outwards, (n/2-1, n/2) first.  With the order
     ``"center"`` on four qubits the two central qubits take part in two gates each and the gates of the outer
     pairs follow the gate of the central pair, so that depolarizing faults of the gates attenuate every
-    one-qubit expectation value of a central qubit by the same factor (see ``plans/demonstration2.md``).
+    one-qubit expectation value of a central qubit by the same factor.
     """
     pairs = [(q, q + 1) for q in range(n - 1)]
     if entangler == "linear":
@@ -199,11 +199,6 @@ class NoiseModel:
         return not any((self.p1, self.p2, self.p_meas0, self.p_meas1, self.p_init, self.p_idle, self.global_p))
 
     @staticmethod
-    def reimei() -> "NoiseModel":
-        """Published error parameters of the reimei emulator (Nexus backend page, read on 2026-11-18)."""
-        return NoiseModel(p1=2.8e-5, p2=1.2e-3, p_meas0=7.0e-4, p_meas1=4.0e-3, p_init=4.0e-5, p_idle=2.8e-4)
-
-    @staticmethod
     def for_device(name: str) -> "NoiseModel":
         """Gate-level model with the error parameters that the service lists for the emulator ``name``.
 
@@ -214,8 +209,6 @@ class NoiseModel:
         if name == "H2-2E":
             return NoiseModel(p1=3.4e-5, p2=8.0e-4, przz_a=1.518, przz_b=0.241, przz_power=1.0,
                               p_meas0=9.0e-4, p_meas1=1.9e-3, p_init=4.0e-5, p_idle=3.7e-4)
-        if name == "reimei-E":
-            return NoiseModel.reimei()
         raise KeyError(f"no error parameters are stored for the device {name}")
 
 

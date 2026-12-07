@@ -9,8 +9,8 @@ value.  From the echo circuits it estimates the polarization of every qubit and 
 all-zero outcome, the two numbers from which a client of QFedQGT estimates its attenuation factors.
 The values of the local gate-level model for the same circuits are listed next to the measured ones.
 
-    python scripts/device_attenuation.py --scenario demonstration2 --scales 100 200 300 400
-    python scripts/device_attenuation.py --scenario demonstration2 --entangler linear --scales 300 --label linear
+    python scripts/device_attenuation.py --scales 400 500 600 --emission-fixed --label depol
+                                # writes results/device-attenuation/H2-2E-demonstration2-depol.json
 
 Every multiplier is one job.  Requires ``qnx login`` unless every result is already in the cache.
 Output: ``results/device-attenuation/<device>-<scenario>[-<label>].json`` and the run record
@@ -61,10 +61,10 @@ def affine(measured: np.ndarray, exact: np.ndarray, shots: int):
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--device", default="reimei-E")
+    ap.add_argument("--device", default="H2-2E")
     ap.add_argument("--scenario", default="demonstration2", choices=sorted(SCENARIOS))
     ap.add_argument("--entangler", default=None, help="override the entangler of the scenario (linear, ring, center)")
-    ap.add_argument("--scales", nargs="+", type=float, default=[1, 100, 200, 300, 400])
+    ap.add_argument("--scales", nargs="+", type=float, default=[400, 500, 600])
     ap.add_argument("--memory-scaled", action="store_true",
                     help="multiply the memory error by the multiplier as well (default: as in the scenario)")
     ap.add_argument("--emission-fixed", action="store_true",

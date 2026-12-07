@@ -32,7 +32,7 @@ class VQC:
     ``readout`` lists the readout qubit of every class; the default is the first ``n_classes`` qubits.
     ``loss`` is ``"ce"`` (softmax cross-entropy of the scores ``beta <Z_c>``) or ``"square"`` (half the squared
     distance of the scores from the targets +1 for the class of the sample and -1 for the other classes; its
-    derivative is linear in the features, so that the gradient estimate of a client has no bias from the shots).
+    derivative is affine in the features, so that the gradient estimate of a client has no bias from the shots).
     """
     template: sim.Template
     n_classes: int

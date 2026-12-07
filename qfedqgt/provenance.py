@@ -16,8 +16,8 @@ The record contains no host name, user name or absolute path.
 
     from qfedqgt.provenance import record_run
 
-    with record_run("echo circuits", entry="scripts/nexus_geometry.py", executor=ex,
-                    parameters=dict(shots=100), save_to="results/nexus-geometry") as rec:
+    with record_run("attenuation of the expectation values", entry="scripts/device_attenuation.py", executor=ex,
+                    parameters=dict(shots=150), save_to="results/device-attenuation") as rec:
         ex.run(requests)
 """
 from __future__ import annotations
@@ -41,7 +41,7 @@ _PACKAGES = ("numpy", "scipy", "pytket", "qnexus", "quantinuum-schemas", "pytket
 
 
 def now() -> str:
-    """Local time with the UTC offset, for example ``2026-11-19T10:15:00+0900``."""
+    """Local time with the UTC offset, for example ``2026-12-06T19:31:44-0800``."""
     return time.strftime("%Y-%m-%dT%H:%M:%S%z")
 
 

@@ -1,11 +1,11 @@
 # Versions of the environment in which the results of the paper were produced
 # (Python 3.13.16, read on 2026-11-18).
-# Simulations, figures and tests
+# Numerical experiments, figures and tests
 numpy==2.5.4
 scipy==1.18.1
 matplotlib==3.11.2
 pytest==9.1.1
-# Emulator and device runs through Quantinuum Nexus (qfedqgt/nexus.py)
+# Runs on the emulator through Quantinuum Nexus (qfedqgt/nexus.py)
 pytket==2.18.5
 qnexus==0.51.1
 quantinuum-schemas==7.8.2

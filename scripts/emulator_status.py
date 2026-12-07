@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Progress of a campaign of scripts/run_emulator.py, read from the files of its results folder.
 
-    python scripts/emulator_status.py --name emulator-reimei-E-3
-    python scripts/emulator_status.py --name emulator-reimei-E-3 --nexus     # also asks Nexus for the open jobs
+    python scripts/emulator_status.py --name demonstration-H2-2E
+    python scripts/emulator_status.py --name demonstration-H2-2E --nexus     # also asks Nexus for the open jobs
 
 The script submits nothing.  Without ``--nexus`` it does not connect to Nexus.  It prints the state
 of the campaign (finished, running, or stopped), the finished rounds, the jobs and their recorded
