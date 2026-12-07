@@ -263,6 +263,17 @@ def emulator(directories=None, out=None, methods=("QFedAvg", "QFedFisher", "QFed
     print(f"wrote figures/{out} and figures/{os.path.splitext(out)[0]}.png")
 
 
+def bar_label(value: float, error: float, height: float, target: float = 1.0, gap: float = 0.03) -> tuple:
+    """Position of the value label of a bar: ``(y, vertical alignment, inside the bar)``.
+
+    The label stands above the error bar.  If it would then cover the target line, it moves into the bar,
+    below the error bar.  ``height`` is the height of the label in data units."""
+    y = value + error + gap
+    if y - gap < target < y + height + gap:
+        return value - error - gap, "top", True
+    return y, "bottom", False
+
+
 def demonstration(name: str = "demonstration-H2-2E", out: str | None = None) -> None:
     """Demonstration: accuracy against the round and the size of the client updates.
 
@@ -292,7 +303,7 @@ def demonstration(name: str = "demonstration-H2-2E", out: str | None = None) -> 
     # line) is the target; below it the client moves too little, above it too far
     rules = (("plain", "Plain\ngradient"), ("bures", "Estimated\nBures metric\nalone"), ("both", "Calibrated\nupdate"))
     width = 0.36
-    top = 0.0
+    top, labels = 0.0, []
     for j, (g, color, label) in enumerate((("reference", "#7f7f7f", "Reference clients"), ("noisy", "#d62728", "Noisy clients"))):
         if g not in ur["slope"] or not ur["slope"][g]:
             continue
@@ -301,8 +312,7 @@ def demonstration(name: str = "demonstration-H2-2E", out: str | None = None) -> 
         xs = np.arange(3) + (j - 0.5) * width
         ax.bar(xs, vals, width, yerr=errs, color=color, alpha=0.85, capsize=2, label=label, error_kw=dict(lw=0.8))
         if g == "noisy":
-            for x, v, e in zip(xs, vals, errs):
-                ax.text(x, v + e + 0.03, f"{v:.2f}", ha="center", va="bottom", fontsize=7, color=color)
+            labels = [(x, v, e, color) for x, v, e in zip(xs, vals, errs)]
         top = max(top, max(v + e for v, e in zip(vals, errs)))
     ax.axhline(1.0, color="k", lw=0.8, ls=":")
     ax.set_xlim(-0.55, 2.55)
@@ -310,6 +320,9 @@ def demonstration(name: str = "demonstration-H2-2E", out: str | None = None) -> 
     ax.set_ylabel("Size of the update\n(noiseless update = 1)")
     ymax = max(1.7 * top, 1.9)
     ax.set_ylim(0, ymax)                                              # room for the legend above the bars
+    for x, v, e, color in labels:                                     # values of the noisy clients, clear of the target line
+        y, va, inside = bar_label(v, e, height=0.05 * ymax)
+        ax.text(x, y, f"{v:.2f}", ha="center", va=va, fontsize=7, color="white" if inside else color)
     # reading guide in the right margin: the dotted line is the target
     side = ax.get_yaxis_transform()                                   # x in axes fraction, y in data units
     ax.text(1.03, 1.0, "target", transform=side, ha="left", va="center", fontsize=7, clip_on=False)
