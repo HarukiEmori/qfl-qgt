@@ -22,7 +22,7 @@ model, and the complete record of the demonstration on the Quantinuum emulator H
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python scripts/download_mnist.py     # MNIST (11 MB) to data/mnist.npz
-python -m pytest -q                  # about 15 s
+python -m pytest -q                  # under a minute
 ```
 
 `requirements.txt` lists the versions with which the results of the paper were produced (Python 3.13).
@@ -47,7 +47,7 @@ All circuits of the training and of the evaluation ran on the emulator (683 jobs
 The values are the final test accuracies, as the mean and the standard error over the eight runs.
 
 The folder `results/demonstration-H2-2E/` is the record of the campaign: one `.npz` file per run, the job
-log and the shot tables of all jobs (`cache/`), the description of the emulator at the time of the runs
+log and the shot tables of the jobs (`cache/`; identical programs share one table), the description of the emulator at the time of the runs
 (`device-info.json`), and the run record (`provenance.json`).
 The results are reproduced from the recorded shots with
 
@@ -81,7 +81,7 @@ the description of the emulator.
 
 `qfedqgt/sim.py` simulates the circuits with density matrices and gate-level noise: depolarizing faults of
 the gates, memory errors, and errors of the preparation and of the readout, with the error rates that the
-service lists for H2-2E.
+service lists for H2-2E and, for the memory error, for the hardware H2-2.
 The multiplier 450 of the model reproduces the attenuation of the features that was measured on the
 emulator at the multiplier 600.
 
@@ -95,7 +95,8 @@ emulator at the multiplier 600.
 | Capacity of the noiseless circuit | `python scripts/capacity_check.py` | `results/capacity-demonstration2.json` |
 | Statements of the paper | `python scripts/verify_theory.py` | 17 numerical checks |
 
-Finished tasks are skipped, and `--workers` sets the number of processes.
+`scripts/run_campaign.py` skips finished tasks, and `--workers` sets the number of processes of
+`scripts/run_campaign.py` and `scripts/demonstration2_design.py`.
 `scripts/device_geometry.py --check` compares its result with the stored file.
 
 ## Package

@@ -1,5 +1,5 @@
 # Versions of the environment in which the results of the paper were produced
-# (Python 3.13.16, read on 2026-11-18).
+# (Python 3.13.16).
 # Numerical experiments, figures and tests
 numpy==2.5.4
 scipy==1.18.1
