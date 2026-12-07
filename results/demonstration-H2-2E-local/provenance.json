@@ -1,0 +1,100 @@
+{
+ "task": "federated training of several runs in lockstep",
+ "entry": "scripts/run_emulator.py",
+ "program": {
+  "repository": "https://github.com/HarukiEmori/qfl-qgt",
+  "commit": "753b14a77302ec53eec86d1323791e357c0de266",
+  "branch": "main",
+  "modified": []
+ },
+ "environment": {
+  "python": "3.13.16",
+  "system": "Darwin arm64",
+  "packages": {
+   "numpy": "2.5.4",
+   "scipy": "1.18.1",
+   "pytket": "2.18.5",
+   "qnexus": "0.51.1",
+   "quantinuum-schemas": "7.8.2",
+   "pytket-qiskit": "0.79.0",
+   "matplotlib": "3.11.2"
+  }
+ },
+ "backend": {
+  "kind": "local simulation (exact outcome distributions of the gate-level noise model, multinomial sampling of the shots)",
+  "local_multipliers": {
+   "demonstration2": [
+    1.0,
+    450.0
+   ]
+  }
+ },
+ "parameters": {
+  "scenarios": [
+   "demonstration2"
+  ],
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "methods": [
+   "QFedAvg",
+   "QFedFisher",
+   "QFedQGT"
+  ],
+  "rounds": 20,
+  "batch": 8,
+  "echo_shots": 20,
+  "eval_shots": 400,
+  "eval_inputs": 20,
+  "shots_per_circuit": {
+   "demonstration2": [
+    4,
+    64
+   ]
+  },
+  "error_rate_multipliers": {
+   "demonstration2": [
+    1.0,
+    600.0
+   ]
+  },
+  "learning_rates": {
+   "demonstration2": {
+    "QFedAvg": 0.7,
+    "QFedFisher": 0.5,
+    "QFedQGT": 0.1
+   }
+  },
+  "segments": 816,
+  "programs_per_job": 1,
+  "segments_schedule": []
+ },
+ "started": "2026-12-06T19:08:02-0800",
+ "finished": "2026-12-06T19:08:27-0800",
+ "duration_s": 25.2,
+ "jobs": [],
+ "usage": {
+  "n_circuits": 534880,
+  "n_shots": 11087360
+ },
+ "outputs": [
+  "results/demonstration-H2-2E-local/demonstration2-seed0.npz",
+  "results/demonstration-H2-2E-local/demonstration2-seed1.npz",
+  "results/demonstration-H2-2E-local/demonstration2-seed2.npz",
+  "results/demonstration-H2-2E-local/demonstration2-seed3.npz",
+  "results/demonstration-H2-2E-local/demonstration2-seed4.npz",
+  "results/demonstration-H2-2E-local/demonstration2-seed5.npz",
+  "results/demonstration-H2-2E-local/demonstration2-seed6.npz",
+  "results/demonstration-H2-2E-local/demonstration2-seed7.npz",
+  "results/demonstration-H2-2E-local/summary.json",
+  "results/demonstration-H2-2E-local/provenance.json"
+ ],
+ "notes": []
+}
