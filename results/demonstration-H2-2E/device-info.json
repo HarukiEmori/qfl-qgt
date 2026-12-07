@@ -1,0 +1,139 @@
+{
+ "devices": [
+  {
+   "device": "H2-2E",
+   "backend": "EmulatorEnabledQuantinuumBackend",
+   "backend_version": "0.59.3",
+   "n_qubits": 56,
+   "gate_set": [
+    "Barrier",
+    "ClExpr",
+    "CopyBits",
+    "ExplicitModifier",
+    "ExplicitPredicate",
+    "JobShotNum",
+    "Measure",
+    "MultiBit",
+    "PhasedX",
+    "RNGBound",
+    "RNGIndex",
+    "RNGNum",
+    "RNGSeed",
+    "RangePredicate",
+    "Reset",
+    "Rz",
+    "SetBits",
+    "TK2",
+    "WASM",
+    "ZZMax",
+    "ZZPhase"
+   ],
+   "read_at": "2026-12-06T19:16:14-08:00",
+   "system_type": "emulator",
+   "connectivity": "all-to-all",
+   "n_gate_zones": "4",
+   "max_n_shots": 10000,
+   "noise_specs": {
+    "1q_fault_probability": {
+     "p1": 3.4e-05
+    },
+    "2q_fault_probability": {
+     "p2": 0.0008
+    },
+    "bit_flip_measurement_probability": {
+     "p_meas_0": 0.0009,
+     "p_meas_1": 0.0019
+    },
+    "coherent_to_incoherent_factor": 2.0,
+    "crosstalk_probability": {
+     "p_crosstalk_init": 1.66e-05,
+     "p_crosstalk_meas": 1.66e-05
+    },
+    "dephasing_rates": {
+     "linear_dephasing_rate": 0.0028,
+     "quadratic_dephasing_rate": 0.043
+    },
+    "fit_parameters": {
+     "przz_a": 1.518,
+     "przz_b": 0.241,
+     "przz_c": 1.518,
+     "przz_d": 0.241,
+     "przz_power": 1.0
+    },
+    "init_fault_probability": {
+     "p_init": 4e-05
+    },
+    "ratio_spontaneous_emission": {
+     "p1_emission_ratio": 0.36,
+     "p2_emission_ratio": 0.16
+    }
+   }
+  },
+  {
+   "device": "H2-2",
+   "backend": "EmulatorEnabledQuantinuumBackend",
+   "backend_version": "0.59.3",
+   "n_qubits": 56,
+   "gate_set": [
+    "Barrier",
+    "ClExpr",
+    "CopyBits",
+    "ExplicitModifier",
+    "ExplicitPredicate",
+    "JobShotNum",
+    "Measure",
+    "MultiBit",
+    "PhasedX",
+    "RNGBound",
+    "RNGIndex",
+    "RNGNum",
+    "RNGSeed",
+    "RangePredicate",
+    "Reset",
+    "Rz",
+    "SetBits",
+    "TK2",
+    "WASM",
+    "ZZMax",
+    "ZZPhase"
+   ],
+   "read_at": "2026-12-06T19:16:14-08:00",
+   "system_type": "hardware",
+   "connectivity": "all-to-all",
+   "n_gate_zones": "4",
+   "max_n_shots": 10000,
+   "noise_specs": {
+    "1q_gate_error": {
+     "p1": 3.4e-05,
+     "p1_unc": 5e-05
+    },
+    "2q_gate_error": {
+     "p2": 0.0008,
+     "p2_unc": 0.0001
+    },
+    "crosstalk_error": {
+     "p_crosstalk_meas": 3.2e-05,
+     "p_crosstalk_meas_unc": 2e-06
+    },
+    "date": "2026-11-12",
+    "memory_error": {
+     "memory_error": 0.00037,
+     "memory_error_unc": 2e-05
+    },
+    "spam_error": {
+     "p_meas_0": 0.00087,
+     "p_meas_0_unc": 0.0001,
+     "p_meas_1": 0.0019,
+     "p_meas_1_unc": 0.0001
+    }
+   },
+   "benchmarks": {
+    "qv": {
+     "date": "2025-09-08",
+     "value": 33554432.0
+    }
+   },
+   "emulator": "H2-2E"
+  }
+ ]
+}

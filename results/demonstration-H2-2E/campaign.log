@@ -1,0 +1,89 @@
+[campaign demonstration-H2-2E] 2026-12-06 19:31:43 started (device of the scenarios, options: )
+round   1  noiseless accuracy, mean over the runs: QFedAvg=0.583  QFedFisher=0.578  QFedQGT=0.529  (2364 s)
+round   2  noiseless accuracy, mean over the runs: QFedAvg=0.617  QFedFisher=0.552  QFedQGT=0.578  (4726 s)
+round   3  noiseless accuracy, mean over the runs: QFedAvg=0.619  QFedFisher=0.574  QFedQGT=0.621  (7063 s)
+round   4  noiseless accuracy, mean over the runs: QFedAvg=0.647  QFedFisher=0.576  QFedQGT=0.692  (9949 s)
+round   5  noiseless accuracy, mean over the runs: QFedAvg=0.657  QFedFisher=0.614  QFedQGT=0.718  (12327 s)
+round   6  noiseless accuracy, mean over the runs: QFedAvg=0.663  QFedFisher=0.596  QFedQGT=0.720  (14667 s)
+round   7  noiseless accuracy, mean over the runs: QFedAvg=0.682  QFedFisher=0.657  QFedQGT=0.723  (17024 s)
+round   8  noiseless accuracy, mean over the runs: QFedAvg=0.709  QFedFisher=0.650  QFedQGT=0.762  (19406 s)
+round   9  noiseless accuracy, mean over the runs: QFedAvg=0.749  QFedFisher=0.707  QFedQGT=0.753  (21744 s)
+round  10  noiseless accuracy, mean over the runs: QFedAvg=0.785  QFedFisher=0.700  QFedQGT=0.783  (24128 s)
+round  11  noiseless accuracy, mean over the runs: QFedAvg=0.797  QFedFisher=0.684  QFedQGT=0.879  (26544 s)
+round  12  noiseless accuracy, mean over the runs: QFedAvg=0.816  QFedFisher=0.761  QFedQGT=0.915  (28931 s)
+round  13  noiseless accuracy, mean over the runs: QFedAvg=0.840  QFedFisher=0.777  QFedQGT=0.927  (31286 s)
+round  14  noiseless accuracy, mean over the runs: QFedAvg=0.862  QFedFisher=0.782  QFedQGT=0.919  (33678 s)
+round  15  noiseless accuracy, mean over the runs: QFedAvg=0.854  QFedFisher=0.778  QFedQGT=0.932  (36073 s)
+round  16  noiseless accuracy, mean over the runs: QFedAvg=0.845  QFedFisher=0.803  QFedQGT=0.948  (38447 s)
+round  17  noiseless accuracy, mean over the runs: QFedAvg=0.861  QFedFisher=0.834  QFedQGT=0.951  (42850 s)
+round  18  noiseless accuracy, mean over the runs: QFedAvg=0.856  QFedFisher=0.846  QFedQGT=0.951  (45231 s)
+round  19  noiseless accuracy, mean over the runs: QFedAvg=0.895  QFedFisher=0.827  QFedQGT=0.947  (47595 s)
+round  20  noiseless accuracy, mean over the runs: QFedAvg=0.819  QFedFisher=0.818  QFedQGT=0.958  (49907 s)
+demonstration2         seed 0  QFedAvg: device 0.800 noiseless 0.817  QFedFisher: device 0.760 noiseless 0.753  QFedQGT: device 0.930 noiseless 0.963
+demonstration2         seed 1  QFedAvg: device 0.910 noiseless 0.927  QFedFisher: device 0.820 noiseless 0.842  QFedQGT: device 0.960 noiseless 0.969
+demonstration2         seed 2  QFedAvg: device 0.860 noiseless 0.856  QFedFisher: device 0.920 noiseless 0.897  QFedQGT: device 0.910 noiseless 0.909
+demonstration2         seed 3  QFedAvg: device 0.860 noiseless 0.877  QFedFisher: device 0.820 noiseless 0.814  QFedQGT: device 0.950 noiseless 0.979
+demonstration2         seed 4  QFedAvg: device 0.820 noiseless 0.837  QFedFisher: device 0.810 noiseless 0.793  QFedQGT: device 0.900 noiseless 0.908
+demonstration2         seed 5  QFedAvg: device 0.930 noiseless 0.917  QFedFisher: device 0.900 noiseless 0.899  QFedQGT: device 1.000 noiseless 0.988
+demonstration2         seed 6  QFedAvg: device 0.840 noiseless 0.800  QFedFisher: device 0.850 noiseless 0.829  QFedQGT: device 0.910 noiseless 0.962
+demonstration2         seed 7  QFedAvg: device 0.830 noiseless 0.809  QFedFisher: device 0.740 noiseless 0.779  QFedQGT: device 0.890 noiseless 0.928
+==============================================================================
+RUN RECORD
+-- Program
+   task                              federated training of several runs in lockstep
+   entry point                       scripts/run_emulator.py
+   repository                        https://github.com/HarukiEmori/qfl-qgt
+   commit                            56a13228016babed9c8928600d77728ea3c45c6a
+   working tree                      clean
+-- When
+   started                           2026-12-06T19:31:44-0800
+   finished                          2026-12-07T09:39:38-0800
+   duration                          50874 s
+   jobs submitted from               2026-12-06T19:31:53-0800
+   last job completed                2026-12-07T09:39:38-0800
+-- Device
+   kind                              Quantinuum Nexus
+   project                           QFedQGT
+   device profiles                   H2-2E-d1, H2-2E-d600
+   cache                             results/demonstration-H2-2E/cache
+   jobs                              683 (0 read from the cache), 683 programs
+   devices of the jobs               H2-2E x1, H2-2E x600
+   commits that submitted the jobs   56a1322801
+   cost charged (HQC)                177934.3
+   job identifiers                   d71547ad-82b8-40f2-99cd-bff8340a338d, 572f6643-3bfe-482a-979e-b1a7ef2694ff, 27cfc3b6-07b0-4dbe-8120-cee1b13ecb4f, eca0f8a1-c44f-4d8d-9594-4bf09c0b89f7, ... (683 in total, all in the saved record)
+-- Usage
+   n circuits                        534880
+   n shots                           11087360
+   n programs                        683
+   cost formula hqc                  186968
+-- Parameters
+   scenarios                         demonstration2
+   seeds                             0, 1, 2, 3, 4, 5, 6, 7
+   methods                           QFedAvg, QFedFisher, QFedQGT
+   rounds                            20
+   batch                             8
+   echo shots                        20
+   eval shots                        400
+   eval inputs                       20
+   shots per circuit                 demonstration2: 4, 64
+   error rate multipliers            demonstration2: 1, 600
+   learning rates                    demonstration2: QFedAvg: 0.7, QFedFisher: 0.5, QFedQGT: 0.1
+   segments                          816
+   programs per job                  1
+   segments schedule                 
+-- Environment
+   python                            3.13.16 on Darwin arm64
+   packages                          numpy 2.5.4, scipy 1.18.1, pytket 2.18.5, qnexus 0.51.1, quantinuum-schemas 7.8.2, pytket-qiskit 0.79.0, matplotlib 3.11.2
+-- Outputs
+   file                              results/demonstration-H2-2E/demonstration2-seed0.npz
+   file                              results/demonstration-H2-2E/demonstration2-seed1.npz
+   file                              results/demonstration-H2-2E/demonstration2-seed2.npz
+   file                              results/demonstration-H2-2E/demonstration2-seed3.npz
+   file                              results/demonstration-H2-2E/demonstration2-seed4.npz
+   file                              results/demonstration-H2-2E/demonstration2-seed5.npz
+   file                              results/demonstration-H2-2E/demonstration2-seed6.npz
+   file                              results/demonstration-H2-2E/demonstration2-seed7.npz
+   file                              results/demonstration-H2-2E/summary.json
+   file                              results/demonstration-H2-2E/provenance.json
+==============================================================================
+[campaign demonstration-H2-2E] 2026-12-07 09:39:38 finished after 0 restarts
