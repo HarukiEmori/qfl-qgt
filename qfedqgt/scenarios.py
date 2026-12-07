@@ -216,8 +216,8 @@ DEMO2_LOCAL = {"demonstration-H2-2E-local": DEMO2_SEEDS}         # the same runs
 CAMPAIGN_EXPERIMENT.update({**{name: "demonstration2" for name in DEMO2_CAMPAIGNS},
                             **{name: "demonstration2" for name in DEMO2_LOCAL},
                             "demonstration-H2-2E-smoke": "demonstration2"})
-# step-size grids of the second design (seven values, ratio sqrt(2) between neighbors)
-DEMO2_GRID_EUCLID = (0.18, 0.25, 0.35, 0.5, 0.7, 1.0, 1.4)            # plain-gradient methods
+# step-size grids of the demonstration (ratio sqrt(2) between neighbors)
+DEMO2_GRID_EUCLID = (0.18, 0.25, 0.35, 0.5, 0.7, 1.0, 1.4, 2.0, 2.8)  # plain-gradient methods
 DEMO2_GRID_NATURAL = (0.025, 0.035, 0.05, 0.07, 0.1, 0.14, 0.2)       # calibrated natural-gradient methods
 DEMO2_GRID_UNCALIBRATED = (0.05, 0.07, 0.1, 0.14, 0.2, 0.28, 0.4)     # natural gradient without the calibration (QNG+data)
 DEMO2_GRID_DATA = (0.0125, 0.018, 0.025, 0.035, 0.05, 0.07, 0.1)      # calibrated natural gradient with data shares (QFedQGT-data)

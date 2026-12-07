@@ -263,8 +263,8 @@ def emulator(directories=None, out=None, methods=("QFedAvg", "QFedFisher", "QFed
     print(f"wrote figures/{out} and figures/{os.path.splitext(out)[0]}.png")
 
 
-def demonstration(name: str = "demonstration-reimei-E", out: str | None = None) -> None:
-    """Demonstration of the second revision: accuracy against the round and the size of the client updates.
+def demonstration(name: str = "demonstration-H2-2E", out: str | None = None) -> None:
+    """Demonstration: accuracy against the round and the size of the client updates.
 
     Reads ``results/<name>-summary.json`` (scripts/demonstration_summary.py)."""
     path = os.path.join(ROOT, "results", f"{name}-summary.json")
@@ -290,7 +290,7 @@ def demonstration(name: str = "demonstration-reimei-E", out: str | None = None) 
     ax = axes[1]
     # (b) size of the update of a client in units of the update of the noiseless circuit: the value one (dotted
     # line) is the target; below it the client moves too little, above it too far
-    rules = (("plain", "Plain\ngradient"), ("bures", "Estimated Bures\nmetric alone"), ("both", "Update of\nQFedQGT"))
+    rules = (("plain", "Plain\ngradient"), ("bures", "Estimated\nBures metric\nalone"), ("both", "Calibrated\nupdate"))
     width = 0.36
     top = 0.0
     for j, (g, color, label) in enumerate((("reference", "#7f7f7f", "Reference clients"), ("noisy", "#d62728", "Noisy clients"))):
@@ -320,7 +320,7 @@ def demonstration(name: str = "demonstration-reimei-E", out: str | None = None) 
     ax.legend(loc="upper left", frameon=False, ncol=1, handlelength=1.2, borderaxespad=0.3)
     ax.text(0.98, 0.95, "(b)", transform=ax.transAxes, va="top", ha="right")
     fig.tight_layout(rect=(0, 0, 0.97, 1))
-    out = out or (name.replace("-reimei-E", "") + ".pdf")
+    out = out or (name + ".pdf")
     fig.savefig(os.path.join(FIG, out), metadata=PDF_METADATA)
     plt.close(fig)
     print("written", os.path.join("figures", out))
