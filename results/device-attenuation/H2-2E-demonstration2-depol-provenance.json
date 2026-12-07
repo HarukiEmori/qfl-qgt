@@ -1,0 +1,132 @@
+{
+ "task": "attenuation of the one-qubit expectation values on a device",
+ "entry": "scripts/device_attenuation.py",
+ "program": {
+  "repository": "https://github.com/HarukiEmori/qfl-qgt",
+  "commit": "8f446b8c94e5c20f5d990744e5037266607baebf",
+  "branch": "main",
+  "modified": [
+   "qfedqgt/experiment.py",
+   "qfedqgt/nexus.py",
+   "qfedqgt/sim.py",
+   "scripts/device_attenuation.py",
+   "scripts/emulator_status.py",
+   "tests/test_design2.py",
+   "tests/test_devices.py",
+   "tests/test_nexus_resume.py"
+  ]
+ },
+ "environment": {
+  "python": "3.13.16",
+  "system": "Darwin arm64",
+  "packages": {
+   "numpy": "2.5.4",
+   "scipy": "1.18.1",
+   "pytket": "2.18.5",
+   "qnexus": "0.51.1",
+   "quantinuum-schemas": "7.8.2",
+   "pytket-qiskit": "0.79.0",
+   "matplotlib": "3.11.2"
+  }
+ },
+ "backend": {
+  "kind": "Quantinuum Nexus",
+  "project": "QFedQGT",
+  "device_profiles": [
+   "H2-2E-d400",
+   "H2-2E-d500",
+   "H2-2E-d600"
+  ],
+  "cache": "results/device-attenuation/cache-H2-2E-demonstration2-depol"
+ },
+ "parameters": {
+  "scenario": "demonstration2",
+  "entangler": "center",
+  "encoding": [
+   2,
+   0,
+   1,
+   3
+  ],
+  "memory_scaled": false,
+  "emission_fixed": true,
+  "scales": [
+   400.0,
+   500.0,
+   600.0
+  ],
+  "shots": 150,
+  "inputs": 12,
+  "thetas": 4,
+  "seed": 0
+ },
+ "started": "2026-12-06T18:46:41-0800",
+ "finished": "2026-12-06T18:57:17-0800",
+ "duration_s": 635.4,
+ "jobs": [
+  {
+   "job_id": "a39c5a66-cba8-4677-868f-9c8b9a767eb6",
+   "name": "attenuation-H2-2E-demonstration2-depol-0001-H2-2E-d400-p2-c96-184643",
+   "device": "H2-2E",
+   "error_scale": 400.0,
+   "noisy": true,
+   "shots": [
+    150
+   ],
+   "programs": 2,
+   "submitted": "2026-12-06T18:46:44-0800",
+   "commit": "8f446b8c94e5c20f5d990744e5037266607baebf",
+   "modified": true,
+   "completed": "2026-12-06T18:57:14-0800",
+   "cost": 289.36,
+   "source": "submitted"
+  },
+  {
+   "job_id": "6ecda966-2560-4fbf-994c-34e42d054a86",
+   "name": "attenuation-H2-2E-demonstration2-depol-0002-H2-2E-d500-p2-c96-184644",
+   "device": "H2-2E",
+   "error_scale": 500.0,
+   "noisy": true,
+   "shots": [
+    150
+   ],
+   "programs": 2,
+   "submitted": "2026-12-06T18:46:45-0800",
+   "commit": "8f446b8c94e5c20f5d990744e5037266607baebf",
+   "modified": true,
+   "completed": "2026-12-06T18:57:16-0800",
+   "cost": 289.36,
+   "source": "submitted"
+  },
+  {
+   "job_id": "acbca456-7eea-4f65-9813-7b2092bba47f",
+   "name": "attenuation-H2-2E-demonstration2-depol-0003-H2-2E-d600-p2-c96-184645",
+   "device": "H2-2E",
+   "error_scale": 600.0,
+   "noisy": true,
+   "shots": [
+    150
+   ],
+   "programs": 2,
+   "submitted": "2026-12-06T18:46:46-0800",
+   "commit": "8f446b8c94e5c20f5d990744e5037266607baebf",
+   "modified": true,
+   "completed": "2026-12-06T18:57:17-0800",
+   "cost": 289.36,
+   "source": "submitted"
+  }
+ ],
+ "usage": {
+  "n_circuits": 288,
+  "n_shots": 43200,
+  "n_programs": 6,
+  "cost_formula_hqc": 919.92
+ },
+ "outputs": [
+  "results/device-attenuation/H2-2E-demonstration2-depol.json",
+  "results/device-attenuation/H2-2E-demonstration2-depol-provenance.json"
+ ],
+ "notes": [
+  "the working tree differed from the commit; the commit alone does not reproduce this run"
+ ]
+}

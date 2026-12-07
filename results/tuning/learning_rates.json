@@ -8,9 +8,9 @@
   "QFedQGT-r1": 0.2
  },
  "demonstration2": {
-  "QFedAvg": 1.0,
+  "QFedAvg": 0.7,
   "QFedAvg-shots": 0.5,
-  "QFedFisher": 0.35,
+  "QFedFisher": 0.5,
   "QFedQGT": 0.1,
   "QFedQGT-data": 0.025,
   "QFedQGT-purity": 0.1,

@@ -85,7 +85,7 @@ def main(argv=None) -> None:
                     help="seeds of the runs (default: the seeds stored with the campaign, else those of the first campaign)")
     ap.add_argument("--methods", nargs="+", default=list(METHODS))
     ap.add_argument("--backend", default="local", choices=["local", "aer", "nexus"])
-    ap.add_argument("--device", default="reimei-E", help="Nexus device name")
+    ap.add_argument("--device", default=None, help="Nexus device (default: the emulator of the scenarios)")
     ap.add_argument("--project", default="QFedQGT", help="Nexus project name")
     ap.add_argument("--name", default=None, help="results sub-directory (default: emulator-<backend or device>)")
     ap.add_argument("--rounds", type=int, default=None, help="override the number of rounds (for tests)")
@@ -102,7 +102,10 @@ def main(argv=None) -> None:
                          "per round, then the evaluation), programs hold SEGMENTS circuits")
     ap.add_argument("--separate-runs", action="store_true",
                     help="never pack circuits of different runs into one program (runs can then be added later)")
-    ap.add_argument("--timeout", type=float, default=12 * 3600.0, help="seconds to wait for one job")
+    ap.add_argument("--timeout", type=float, default=12 * 3600.0,
+                    help="seconds to wait for one job; a job that is still queued or running then stays attached, and the next start waits for it again")
+    ap.add_argument("--budget", type=float, default=None,
+                    help="upper limit of the credits (HQC) of all jobs of the campaign (default: that of the experiment)")
     ap.add_argument("--stall-timeout", type=float, default=600.0,
                     help="seconds without an answer to a request after which the process ends with status 75, so that "
                          "scripts/emulator_campaign.sh starts it again (0: never)")
@@ -115,7 +118,7 @@ def main(argv=None) -> None:
         ap.error("--rewrite requires --cached-only")
     compare = a.cached_only and not a.rewrite          # a replay that compares with the stored result files
 
-    name = a.name or ("emulator-" + (a.device if a.backend == "nexus" else a.backend))
+    name = a.name or ("emulator-" + ((a.device or "nexus") if a.backend == "nexus" else a.backend))
     out_dir = os.path.join(ROOT, "results", name)
     os.makedirs(out_dir, exist_ok=True)
     # the settings of a campaign (seeds and packing) are stored with its results, so that the same command
@@ -132,6 +135,14 @@ def main(argv=None) -> None:
     if a.seeds is None:
         a.seeds = list(stored.get("seeds", S.campaign_seeds(name)))
     experiment = S.experiment_of(a.scenarios[0])
+    if a.budget is None:
+        a.budget = experiment.get("budget")
+    if a.backend == "nexus":
+        emulators = sorted({S.SCENARIOS[sc].device for sc in a.scenarios})
+        if a.device is None and len(emulators) == 1:
+            a.device = emulators[0]
+        if emulators != [a.device]:
+            ap.error(f"the scenarios {', '.join(a.scenarios)} are defined for {', '.join(emulators)}, not for {a.device}")
     if a.programs_per_job is None:
         a.programs_per_job = experiment["programs_per_job"]
     if stored and not a.segments_schedule and a.segments is None:
@@ -154,7 +165,7 @@ def main(argv=None) -> None:
         else:
             executor = NexusExecutor(a.project, os.path.join(out_dir, "cache"), segments=a.segments,
                                      run_name=name, timeout=a.timeout, max_programs_per_job=a.programs_per_job,
-                                     segments_schedule=schedule, cached_only=a.cached_only,
+                                     segments_schedule=schedule, cached_only=a.cached_only, budget=a.budget,
                                      stall_timeout=a.stall_timeout if a.stall_timeout > 0 and not a.cached_only else None)
             device_factory = lambda scale, role, k, memory_scaled=True, emission_fixed=False: DeviceProfile(   # noqa: E731
                 a.device, scale, memory_scaled=memory_scaled, emission_fixed=emission_fixed)

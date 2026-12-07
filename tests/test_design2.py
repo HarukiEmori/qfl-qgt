@@ -112,8 +112,9 @@ def test_second_design():
     sc, cfg = S.SCENARIOS["demonstration2"], S.run_config("demonstration2")
     assert sc.readout == (1, 2) and sc.entangler == "center" and sc.loss == "square" and not sc.memory_scaled and sc.emission_fixed
     assert cfg.balanced and cfg.metric_fixed and cfg.record_data and cfg.lr_halflife == 0.0
-    assert S.campaign_scenarios("demonstration2-reimei-E") == ("demonstration2",)
-    assert S.campaign_seeds("demonstration2-reimei-E") == S.DEMO2_SEEDS
+    assert S.campaign_scenarios("demonstration-H2-2E") == ("demonstration2",)
+    assert S.campaign_seeds("demonstration-H2-2E") == S.DEMO2_SEEDS == S.campaign_seeds("demonstration-H2-2E-local")
+    assert S.campaign_scenarios("demonstration-H2-2E-smoke") == ("demonstration2",) and sc.device == S.DEMO2_DEVICE == "H2-2E"
     assert S.tuning_seeds("demonstration2") == S.DEMO2_TUNING_SEEDS
     assert not set(S.DEMO2_SEEDS) & set(S.DEMO2_TUNING_SEEDS) and not set(S.DEMO2_SEEDS) & set(S.DEMO2_DESIGN_SEEDS)
     assert S.grid("QFedAvg", "demonstration2") == S.DEMO2_GRID_EUCLID and S.grid("QFedQGT", "demonstration2") == S.DEMO2_GRID_NATURAL
@@ -121,6 +122,6 @@ def test_second_design():
     model, clients, theta0, ds, _ = build(sc, 0)
     assert [c.shots for c in clients] == [S.DEMO2_SHOTS_REFERENCE] * 2 + [S.DEMO2_SHOTS_NOISY] * 6
     # the multiplier of the local model scales the gate faults and leaves the idling faults
-    base = sim.NoiseModel.reimei()
+    base = sim.NoiseModel.for_device(sc.device)
     assert np.isclose(clients[2].device.noise.p2, base.p2 * S.DEMO2_LOCAL_SCALE) and clients[2].device.noise.p_idle == base.p_idle
     assert "demonstration2" not in S.simulation_scenarios()

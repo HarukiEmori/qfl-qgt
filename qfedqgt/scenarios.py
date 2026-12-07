@@ -176,26 +176,22 @@ CAMPAIGN_EXPERIMENT.update({**{name: "demonstration" for name in DEMO_CAMPAIGNS}
                             "demonstration-smoke": "demonstration"})
 
 
-# --------------------------------------------------------------------------- second design of the demonstration
-# The first design above reads out the qubits 0 and 1 of the chain.  On the emulator the noise of its noisy clients
-# attenuated the two features by different factors (0.551 and 0.297; results/demonstration-reimei-E-summary.json).
-# The two qubits take part in different numbers of entangling gates, and that design multiplied the memory error
-# together with the gate faults.
-# The method calibrates the features with one factor, so the second design makes the two features equivalent:
-# the readout qubits are the two central qubits of the chain, the central pair is entangled first, and the
-# multiplier of a noisy device scales the fault probabilities of its gates with the added faults in the
-# depolarizing part of the error model (the memory error and the probability of a spontaneous emission keep the
-# values of the emulator; plans/demonstration2.md).  The two most informative principal
-# components are encoded on the readout qubits.  The loss is the square loss of the scores, whose derivative is
-# linear in the features, and the minibatches are class-balanced.  The clients differ in the noise of their devices
-# and in their numbers of shots: two reference clients with 64 shots per circuit and six noisy clients with 4 shots.
-# The design was chosen in the local gate-level model before any run of this scenario (plans/demonstration2.md).
-# Multiplier of the gate faults of the noisy clients on the emulator, and multiplier of the local model at which the
-# model reproduces the attenuation of the readout features measured on the emulator at that multiplier
-# (results/device-attenuation/reimei-E-demonstration2-depol.json: 0.345 +- 0.020 and 0.387 +- 0.017 on the emulator
-# at 400; 0.368 and 0.369 in the model at 300).
-DEMO2_SCALE = 400.0
-DEMO2_LOCAL_SCALE = 300.0
+# --------------------------------------------------------------------------- demonstration on the emulator H2-2E
+# Two-class task on four qubits with one layer.  The readout qubits are the two central qubits of the chain, the
+# central pair is entangled first, and the two most informative principal components are encoded on the readout
+# qubits, so that the gate faults attenuate the two features by the same factor (qfedqgt.sim.entangling_pairs).
+# The loss is the square loss of the scores, whose derivative is linear in the features, and the minibatches are
+# class-balanced.  The clients differ in the noise of their devices and in their numbers of shots: two reference
+# clients with the emulator as it is and 64 shots per circuit, and six noisy clients with 4 shots per circuit.
+# The multiplier of a noisy device scales the fault probabilities of its gates; the added faults belong to the
+# depolarizing part of the error model, and the memory error and the probability of a spontaneous emission keep the
+# values of the emulator.
+# ``DEMO2_SCALE`` is the multiplier of the noisy clients on the emulator, and ``DEMO2_LOCAL_SCALE`` is the multiplier
+# of the local gate-level model at which the model reproduces the attenuation of the readout features measured on the
+# emulator at that multiplier (results/device-attenuation/H2-2E-demonstration2-depol.json).
+DEMO2_DEVICE = "H2-2E"
+DEMO2_SCALE = 600.0
+DEMO2_LOCAL_SCALE = 450.0
 DEMO2_SHOTS_REFERENCE, DEMO2_SHOTS_NOISY = 64, 4
 DEMO2_BATCH, DEMO2_ROUNDS, DEMO2_ECHO_SHOTS, DEMO2_EVAL_SHOTS = 8, 20, 20, 400
 _DEMO2 = dict(classes=(0, 1), n_qubits=4, layers=1, beta=2.0, angle_scale=0.5, n_per_client=40, n_train_per_class=400,
@@ -203,21 +199,23 @@ _DEMO2 = dict(classes=(0, 1), n_qubits=4, layers=1, beta=2.0, angle_scale=0.5, n
               local_scales=(1.0,) * 2 + (DEMO2_LOCAL_SCALE,) * 6,
               shots=(DEMO2_SHOTS_REFERENCE,) * 2 + (DEMO2_SHOTS_NOISY,) * 6,
               readout=(1, 2), encoding=(2, 0, 1, 3), entangler="center", memory_scaled=False, loss="square",
-              emission_fixed=True)
+              emission_fixed=True, device=DEMO2_DEVICE)
 SCENARIOS["demonstration2"] = Scenario(name="demonstration2", **_DEMO2)
 DEMO2_SCENARIOS = ("demonstration2",)
 DEMO2_RUN = RunConfig(rounds=DEMO2_ROUNDS, batch=DEMO2_BATCH, local_steps=1, echo_shots=DEMO2_ECHO_SHOTS,
                       eval_shots=DEMO2_EVAL_SHOTS, eval_every=1, metric_fixed=True, record_data=True, balanced=True)
-DEMO2_SEEDS = tuple(range(12))
+DEMO2_SEEDS = tuple(range(8))
 DEMO2_TUNING_SEEDS = tuple(range(100, 132))
 DEMO2_DESIGN_SEEDS = tuple(range(200, 216))
+# upper limit of the credits (HQC, by the formula of qfedqgt.nexus.program_cost) of all jobs of the campaign
+DEMO2_BUDGET = 192000.0
 EMULATOR_EXPERIMENTS["demonstration2"] = dict(scenarios=DEMO2_SCENARIOS, run=DEMO2_RUN, tail=5, eval_inputs=20,
-                                              eval_rotate=True, segments=816, programs_per_job=1)
-DEMO2_CAMPAIGNS = {"demonstration2-reimei-E": DEMO2_SEEDS}       # on the emulator
-DEMO2_LOCAL = {"demonstration2-local": DEMO2_SEEDS}              # the same runs in the local model
+                                              eval_rotate=True, segments=816, programs_per_job=1, budget=DEMO2_BUDGET)
+DEMO2_CAMPAIGNS = {"demonstration-H2-2E": DEMO2_SEEDS}           # on the emulator
+DEMO2_LOCAL = {"demonstration-H2-2E-local": DEMO2_SEEDS}         # the same runs in the local model
 CAMPAIGN_EXPERIMENT.update({**{name: "demonstration2" for name in DEMO2_CAMPAIGNS},
                             **{name: "demonstration2" for name in DEMO2_LOCAL},
-                            "demonstration2-smoke": "demonstration2"})
+                            "demonstration-H2-2E-smoke": "demonstration2"})
 # step-size grids of the second design (seven values, ratio sqrt(2) between neighbors)
 DEMO2_GRID_EUCLID = (0.18, 0.25, 0.35, 0.5, 0.7, 1.0, 1.4)            # plain-gradient methods
 DEMO2_GRID_NATURAL = (0.025, 0.035, 0.05, 0.07, 0.1, 0.14, 0.2)       # calibrated natural-gradient methods

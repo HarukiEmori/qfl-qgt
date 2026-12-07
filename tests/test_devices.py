@@ -45,3 +45,70 @@ def test_scenario_builds_its_local_devices_from_its_emulator():
     old = Scenario(name="t", layers=1, gate_scales=(1.0, 2.0), shots=(8, 8))
     assert build(old, 0)[1][1].device.noise.p2 == 2.0 * sim.NoiseModel.reimei().p2
     assert "device" not in scenario_dict(old)                      # records of scenarios without the field are unchanged
+
+
+def _runner(tmp_path, monkeypatch):
+    """scripts/run_emulator.py with a stand-in for qnexus and its results under ``tmp_path``."""
+    import importlib.util
+
+    from test_nexus_resume import FakeQnx
+
+    fake = FakeQnx()
+    monkeypatch.setitem(sys.modules, "qnexus", fake)
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    spec = importlib.util.spec_from_file_location("run_emulator_devices", os.path.join(root, "scripts", "run_emulator.py"))
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    monkeypatch.setattr(runner, "ROOT", str(tmp_path))
+    args = ["--backend", "nexus", "--name", "tiny", "--scenarios", "demonstration2", "--seeds", "900", "--rounds", "1",
+            "--no-eval", "--stall-timeout", "0"]
+    return fake, runner, args
+
+
+def test_runner_uses_the_emulator_of_the_scenario_and_refuses_another(tmp_path, monkeypatch):
+    from qfedqgt import scenarios as S
+
+    fake, runner, args = _runner(tmp_path, monkeypatch)
+    assert S.SCENARIOS["demonstration2"].device == "H2-2E"
+    with pytest.raises(SystemExit):
+        runner.main(args + ["--device", "reimei-E"])
+    assert fake.started == []
+    runner.main(args + ["--budget", "1e9"])
+    assert fake.started and {c["device_name"] for c in fake.configs} == {"H2-2E"}
+
+
+def test_runner_takes_the_budget_of_the_experiment(tmp_path, monkeypatch):
+    from qfedqgt import scenarios as S
+    from qfedqgt.nexus import NexusJobFatal
+
+    fake, runner, args = _runner(tmp_path, monkeypatch)
+    assert S.EMULATOR_EXPERIMENTS["demonstration2"]["budget"] == S.DEMO2_BUDGET
+    monkeypatch.setitem(S.EMULATOR_EXPERIMENTS["demonstration2"], "budget", 10.0)
+    with pytest.raises(NexusJobFatal, match="budget"):
+        runner.main(args)                          # one round of one run needs more than ten credits
+    assert fake.started == []
+    runner.main(args + ["--budget", "1e9"])        # the option replaces the value of the experiment
+    assert fake.started
+
+
+def test_campaign_of_the_demonstration_fits_its_budget():
+    """Credits of all programs of the campaign by the formula of ``program_cost``: eight runs, twenty rounds, evaluation."""
+    from qfedqgt import scenarios as S
+    from qfedqgt.nexus import program_cost
+
+    sc = S.SCENARIOS["demonstration2"]
+    t = sim.layered_ansatz(sc.n_qubits, sc.layers, sc.entangler, sc.encoding)
+    cfg, exp = S.run_config("demonstration2"), S.EMULATOR_EXPERIMENTS["demonstration2"]
+    runs, seg = len(S.DEMO2_SEEDS), exp["segments"]
+
+    def cost(template, circuits, shots):           # programs of at most ``seg`` circuits
+        return sum(program_cost(template, min(seg, circuits - s), shots) for s in range(0, circuits, seg))
+
+    per_client = (2 * t.n_params + 1) * cfg.batch                  # shifted circuits and the features of a minibatch
+    reference = cost(t, runs * 3 * 2 * per_client, S.DEMO2_SHOTS_REFERENCE)
+    noisy = cost(t, runs * 3 * 6 * per_client, S.DEMO2_SHOTS_NOISY)
+    echo = cost(t.echo(), runs * 2 * 8, cfg.echo_shots) + cost(t.echo(), runs * 6 * 8, cfg.echo_shots)
+    evaluation = cost(t, runs * 3 * exp["tail"] * exp["eval_inputs"], cfg.eval_shots)
+    total = cfg.rounds * (reference + noisy + echo) + evaluation
+    assert runs == 8 and cfg.rounds == 20
+    assert 0.95 * S.DEMO2_BUDGET < total < S.DEMO2_BUDGET < 195000.0
